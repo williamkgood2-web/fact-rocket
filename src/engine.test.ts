@@ -340,3 +340,55 @@ describe('worksheets', () => {
     expect(worksheetFacts([], pool, {}, 20, 3000)).toHaveLength(20);
   });
 });
+
+describe('phase 4 skill sets', () => {
+  const lvl = (track: string, id: string) => getTrack(track).levels.find((l) => l.id === id)!.facts;
+
+  it('missing numbers read right and solve to the hidden number', () => {
+    const f = lvl('missing', 'm-03').find((x) => x.key === '8+_=13')!;
+    expect(f.answer).toBe(5);
+    expect(factText(f)).toBe('8 + _ = 13');
+    expect(factSolved(f)).toBe('8 + 5 = 13');
+    expect(factSpeech(f)).toBe('8 plus what equals 13?');
+    const g = lvl('missing', 'm-04').find((x) => x.key === '_+4=9')!;
+    expect(g.answer).toBe(5);
+    expect(factSolved(g)).toBe('5 + 4 = 9');
+    expect(factSpeech(g)).toBe('what plus 4 equals 9?');
+    const t = lvl('missing', 'm-05').find((x) => x.key === '12-_=5')!;
+    expect(t.answer).toBe(7);
+    expect(factSolved(t)).toBe('12 − 7 = 5');
+  });
+
+  it('make-10 level only asks for partners of 10', () => {
+    expect(lvl('missing', 'm-01').every((f) => f.form!.after === '= 10')).toBe(true);
+  });
+
+  it('word problems mention both numbers, ask a question, and stay within 20', () => {
+    for (const l of getTrack('words').levels)
+      for (const f of l.facts) {
+        expect(f.story, f.key).toMatch(/\?$/);
+        expect(f.story).toContain(String(f.a));
+        expect(f.story).toContain(String(f.b));
+        expect(f.a + (f.op === '+' ? f.b : 0), f.key).toBeLessThanOrEqual(20);
+        expect(f.answer).toBeGreaterThan(0);
+        expect(factSpeech(f)).toBe(f.story);
+      }
+  });
+
+  it('a word problem always tells the same story', () => {
+    const a = lvl('words', 'w-01')[3];
+    const b = lvl('words', 'w-01')[3];
+    expect(a.story).toBe(b.story);
+  });
+
+  it('division comes out even and matches the times tables', () => {
+    for (const f of lvl('divide', 'd-11')) {
+      expect(Number.isInteger(f.answer), f.key).toBe(true);
+      expect(f.answer * f.b).toBe(f.a);
+    }
+    expect(lvl('divide', 'd-11')).toHaveLength(100);
+    const f = lvl('divide', 'd-11').find((x) => x.key === '56÷8')!;
+    expect(f.answer).toBe(7);
+    expect(factSpeech(f)).toBe('56 divided by 8');
+  });
+});

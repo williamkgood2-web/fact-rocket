@@ -80,7 +80,14 @@ export function problemView() {
   return {
     el,
     setFact(f: Fact) {
-      if (f.form) {
+      el.classList.toggle('story', !!f.story);
+      if (f.story) {
+        // Word problem: the story, then the answer box on its own line.
+        q.textContent = f.story;
+        eq.hidden = true;
+        after.hidden = true;
+        size(0);
+      } else if (f.form) {
         // Missing number: "47 = 40 + [ ]" or "47 = [ ] + 7".
         q.textContent = f.form.before;
         eq.hidden = true;
@@ -93,6 +100,7 @@ export function problemView() {
       el.setAttribute('aria-label', factSpeech(f));
     },
     setText(text: string) {
+      el.classList.remove('story');
       q.textContent = text;
       eq.hidden = false;
       after.hidden = true;
@@ -116,6 +124,7 @@ export function problemView() {
  */
 export function hintVisual(f: Fact): HTMLElement {
   if (f.op === '×') return arrayVisual(f);
+  if (f.op === '÷') return divisionVisual(f);
   if (Math.max(f.a, f.op === '+' ? f.a + f.b : 0) > 20) return blocksVisual(f);
   return tenFrameVisual(f);
 }
@@ -189,6 +198,21 @@ function arrayVisual(f: Fact): HTMLElement {
   );
 }
 
+/** 24 ÷ 6: 24 dots in rows of 6. Count the rows. */
+function divisionVisual(f: Fact): HTMLElement {
+  const caption = `${f.a} in rows of ${f.b}. How many rows?`;
+  return h(
+    'div',
+    { class: 'hint-visual', role: 'img', 'aria-label': caption },
+    h(
+      'div',
+      { class: 'array', style: `grid-template-columns: repeat(${f.b}, auto)` },
+      Array.from({ length: f.a }, (_, i) => h('span', { class: `dot ${Math.floor(i / f.b) % 2 ? 'b' : 'a'}` })),
+    ),
+    h('p', { class: 'hint-caption' }, caption),
+  );
+}
+
 export { factText };
 
 /** 🔊 button that reads the current problem aloud. Hidden where the browser has no voices. */
@@ -212,7 +236,8 @@ export function speakButton(current: () => Fact | null): HTMLElement {
 
 /** Reads the problem aloud if the grown-up turned read-aloud on. */
 export function autoSpeak(on: boolean, f: Fact): void {
-  if (on) speak(factSpeech(f));
+  // Word problems are always read aloud in the untimed modes: first graders are still learning to read.
+  if (on || f.story) speak(factSpeech(f));
 }
 
 /** "New sticker!" banner for finish screens. */

@@ -3,7 +3,7 @@
  * To grow the app (division, money, time...), add a new Track here.
  */
 
-export type Op = '+' | '-' | '×';
+export type Op = '+' | '-' | '×' | '÷';
 
 export interface Fact {
   a: number;
@@ -17,6 +17,8 @@ export interface Fact {
    * a, op and b still describe the math (here 47 − 40), so hints and checking work as usual.
    */
   form?: { before: string; after: string };
+  /** Word problems: the story shown (and read aloud) instead of the bare numbers. */
+  story?: string;
 }
 
 export interface Level {
@@ -37,11 +39,11 @@ export interface Track {
 }
 
 export function makeFact(a: number, op: Op, b: number): Fact {
-  const answer = op === '+' ? a + b : op === '-' ? a - b : a * b;
+  const answer = op === '+' ? a + b : op === '-' ? a - b : op === '×' ? a * b : a / b;
   return { a, b, op, answer, key: `${a}${op}${b}` };
 }
 
-const SIGN: Record<Op, string> = { '+': '+', '-': '−', '×': '×' };
+const SIGN: Record<Op, string> = { '+': '+', '-': '−', '×': '×', '÷': '÷' };
 
 /** The problem as written, without "=": "8 + 5", or "47 = 40 + _" for a missing number. */
 export function factText(f: Fact): string {
@@ -55,10 +57,11 @@ export function factSolved(f: Fact): string {
   return `${factText(f)} = ${f.answer}`;
 }
 
-/** How to say it out loud: "13 minus 5", or "47 equals 40 plus what?" */
+/** How to say it out loud: "13 minus 5", "47 equals 40 plus what?", or the whole story. */
 export function factSpeech(f: Fact): string {
-  const words: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '=': 'equals', _: 'what' };
-  if (f.form) return `${factText(f).replace(/[+−×=_]/g, (c) => ` ${words[c]} `).replace(/\s+/g, ' ').trim()}?`;
+  if (f.story) return f.story;
+  const words: Record<string, string> = { '+': 'plus', '−': 'minus', '×': 'times', '÷': 'divided by', '=': 'equals', _: 'what' };
+  if (f.form) return `${factText(f).replace(/[+−×÷=_]/g, (c) => ` ${words[c]} `).replace(/\s+/g, ' ').trim()}?`;
   return `${f.a} ${words[SIGN[f.op]]} ${f.b}`;
 }
 
@@ -100,6 +103,84 @@ function times(keep: (a: number, b: number) => boolean): Fact[] {
   return pairs(nums(0, 10), nums(0, 10), '×').filter((f) => keep(f.a, f.b));
 }
 
+// ---------- missing numbers within 20 ----------
+
+/** "a + _ = c": the math is c − a. */
+const missingSecond = (a: number, c: number): Fact => ({
+  ...makeFact(c, '-', a),
+  key: `${a}+_=${c}`,
+  form: { before: `${a} +`, after: `= ${c}` },
+});
+/** "_ + b = c": the math is c − b. */
+const missingFirst = (b: number, c: number): Fact => ({
+  ...makeFact(c, '-', b),
+  key: `_+${b}=${c}`,
+  form: { before: '', after: `+ ${b} = ${c}` },
+});
+/** "w − _ = r": the math is w − r. */
+const missingTakeAway = (w: number, r: number): Fact => ({
+  ...makeFact(w, '-', r),
+  key: `${w}-_=${r}`,
+  form: { before: `${w} −`, after: `= ${r}` },
+});
+/** All a + b = c with both parts 0–10, built by make(a, b, c). */
+const families = (keep: (a: number, b: number, c: number) => boolean, make: (a: number, b: number, c: number) => Fact) =>
+  pairs(nums(0, 10), nums(0, 10), '+')
+    .filter((f) => keep(f.a, f.b, f.answer))
+    .map((f) => make(f.a, f.b, f.answer));
+
+// ---------- word problems within 20 ----------
+
+const NAMES = ['Leo', 'Ava', 'Sam', 'Maya', 'Noah', 'Zoe', 'Eli', 'Nora', 'Max', 'Ivy'];
+type Noun = [one: string, many: string];
+const count = (n: number, [one, many]: Noun) => `${n} ${n === 1 ? one : many}`;
+/** Pick a story deterministically from the numbers, so a fact always shows the same story. */
+const pick = <T,>(list: T[], a: number, b: number): T => list[(a * 7 + b * 3) % list.length];
+
+const JOIN: ((a: number, b: number, who: string) => string)[] = [
+  (a, b, who) => `${who} has ${count(a, ['shell', 'shells'])}. ${who} finds ${b} more. How many shells does ${who} have now?`,
+  (a, b) => `There are ${count(a, ['duck', 'ducks'])} in the pond. ${b} more swim over. How many ducks are in the pond now?`,
+  (a, b) => `You have ${count(a, ['sticker', 'stickers'])}. A friend gives you ${b} more. How many stickers do you have now?`,
+  (a, b) => `${count(a, ['kid is', 'kids are'])} on the bus. ${b} more get on. How many kids are on the bus now?`,
+];
+const SEPARATE: ((a: number, b: number, who: string) => string)[] = [
+  (a, b) => `There are ${count(a, ['bird', 'birds'])} on a fence. ${b} fly away. How many birds are left?`,
+  (a, b, who) => `${who} has ${count(a, ['crayon', 'crayons'])} and gives ${b} to a friend. How many crayons does ${who} have left?`,
+  (a, b) => `You baked ${count(a, ['cookie', 'cookies'])} and ate ${b}. How many cookies are left?`,
+  (a, b) => `There are ${count(a, ['balloon', 'balloons'])}. ${b} pop. How many balloons are left?`,
+];
+const TOGETHER: ((a: number, b: number, who: string) => string)[] = [
+  (a, b) => `A basket has ${a} red apples and ${b} green apples. How many apples are in the basket?`,
+  (a, b) => `A garden has ${a} tulips and ${b} daisies. How many flowers are in the garden?`,
+  (a, b, who) => `${who} read ${count(a, ['book', 'books'])} last week and ${count(b, ['book', 'books'])} this week. How many books is that in all?`,
+  (a, b) => `There are ${a} cats and ${b} dogs at the pet shop. How many pets are there?`,
+];
+const COMPARE: ((a: number, b: number, who: string, other: string) => string)[] = [
+  (a, b, who, other) => `${who} has ${count(a, ['sticker', 'stickers'])}. ${other} has ${count(b, ['sticker', 'stickers'])}. How many more stickers does ${who} have?`,
+  (a, b) => `A red train has ${a} cars. A blue train has ${b} cars. How many more cars does the red train have?`,
+  (a, b, who, other) => `${who} is ${a} years old. ${other} is ${b}. How many years older is ${who}?`,
+];
+const PART: ((a: number, b: number, who: string) => string)[] = [
+  (a, b) => `There are ${a} fish in a tank. ${b} are orange and the rest are blue. How many fish are blue?`,
+  (a, b, who) => `${who} needs ${a} beads to make a bracelet and has ${b}. How many more beads does ${who} need?`,
+  (a, b) => `There are ${a} kids in the class. ${b} are girls. How many are boys?`,
+];
+
+function story(kind: string, a: number, op: '+' | '-', b: number, templates: ((a: number, b: number, who: string, other: string) => string)[]): Fact {
+  const who = pick(NAMES, a, b);
+  const other = NAMES[(NAMES.indexOf(who) + 3) % NAMES.length];
+  return { ...makeFact(a, op, b), key: `w:${kind}:${a}${op}${b}`, story: pick(templates, a, b)(a, b, who, other) };
+}
+
+// ---------- division ----------
+
+/** Division from the times tables: (d × q) ÷ d = q, with d 1–10 and q 1–10. */
+function divisions(keep: (d: number, q: number) => boolean): Fact[] {
+  return pairs(nums(1, 10), nums(1, 10), '×')
+    .filter((f) => keep(f.b, f.a))
+    .map((f) => makeFact(f.answer, '÷', f.b));
+}
+
 const level = (id: string, group: string, name: string, tip: string, facts: Fact[]): Level => ({
   id,
   group,
@@ -134,6 +215,45 @@ export const TRACKS: Track[] = [
       level('sub-08', 'Subtraction', 'Subtract within 20', 'Count up to 10, then on to the big number.', subtractions((w) => w > 10)),
       level('sub-09', 'Subtraction', 'Subtraction mix', 'Every subtraction fact within 20.', subtractions(() => true)),
       level('mix-01', 'Mixed', 'Add and subtract mix', 'Watch the sign! Plus or minus?', [...additions(() => true), ...subtractions(() => true)]),
+    ],
+  },
+  {
+    id: 'missing',
+    name: 'Missing numbers within 20',
+    short: 'Missing numbers',
+    levels: [
+      level('m-01', 'Missing numbers', 'Make 10', 'What goes with 3 to make 10? Think of your 10 partners.', families((_, __, c) => c === 10, (a, _, c) => missingSecond(a, c))),
+      level('m-02', 'Missing numbers', 'Missing part to 10', 'Count up from the first number. 4 + _ = 7: 5, 6, 7. That is 3.', families((_, __, c) => c <= 10, (a, _, c) => missingSecond(a, c))),
+      level('m-03', 'Missing numbers', 'Missing part to 20', 'Count up to 10, then on. 8 + _ = 13: 2 to make 10, 3 more. 5.', families((_, __, c) => c > 10, (a, _, c) => missingSecond(a, c))),
+      level('m-04', 'Missing numbers', 'Missing first number', '_ + 4 = 9 is the same as 4 + _ = 9.', families(() => true, (_, b, c) => missingFirst(b, c))),
+      level('m-05', 'Missing numbers', 'Missing take-away', '12 − _ = 5: how far is it from 5 up to 12?', families((_, b) => b > 0, (_, b, c) => missingTakeAway(c, b))),
+      level('m-06', 'Missing numbers', 'Missing number mix', 'Read it carefully. Which number is hiding?', [
+        ...families(() => true, (a, _, c) => missingSecond(a, c)),
+        ...families(() => true, (_, b, c) => missingFirst(b, c)),
+        ...families((_, b) => b > 0, (_, b, c) => missingTakeAway(c, b)),
+      ]),
+    ],
+  },
+  {
+    id: 'words',
+    name: 'Word problems within 20',
+    short: 'Word problems',
+    levels: [
+      level('w-01', 'Word problems', 'Adding to', 'Something is added. The number gets bigger: add.',
+        pairs(nums(2, 8), nums(2, 8), '+').filter((f) => f.answer <= 10).map((f) => story('join', f.a, '+', f.b, JOIN))),
+      level('w-02', 'Word problems', 'Taking away', 'Some go away. The number gets smaller: take away.',
+        pairs(nums(3, 10), nums(2, 8), '-').filter((f) => f.answer >= 1).map((f) => story('sep', f.a, '-', f.b, SEPARATE))),
+      level('w-03', 'Word problems', 'Putting together', 'Two groups together: add them up.',
+        pairs(nums(2, 10), nums(2, 10), '+').map((f) => story('tog', f.a, '+', f.b, TOGETHER))),
+      level('w-04', 'Word problems', 'How many more?', 'Compare: take the smaller number from the bigger one.',
+        pairs(nums(4, 20), nums(2, 18), '-').filter((f) => f.answer >= 1 && f.answer <= 10).map((f) => story('cmp', f.a, '-', f.b, COMPARE))),
+      level('w-05', 'Word problems', 'Missing part', 'You know the total and one part. Take away to find the other part.',
+        pairs(nums(6, 20), nums(2, 18), '-').filter((f) => f.answer >= 2 && f.answer <= 10).map((f) => story('part', f.a, '-', f.b, PART))),
+      level('w-06', 'Word problems', 'Word problem mix', 'Picture the story. Is it getting bigger or smaller?', [
+        ...pairs(nums(2, 10), nums(2, 10), '+').map((f) => story('join', f.a, '+', f.b, JOIN)),
+        ...pairs(nums(4, 20), nums(2, 10), '-').filter((f) => f.answer >= 2 && f.answer <= 10).map((f) => story('sep', f.a, '-', f.b, SEPARATE)),
+        ...pairs(nums(4, 20), nums(2, 18), '-').filter((f) => f.answer >= 1 && f.answer <= 10).map((f) => story('cmp', f.a, '-', f.b, COMPARE)),
+      ]),
     ],
   },
   {
@@ -225,6 +345,24 @@ export const TRACKS: Track[] = [
       level('x-10', 'Times tables', '×8', 'Double, double, double. 8 × 3: 6, 12, 24.', times((a, b) => a === 8 || b === 8)),
       level('x-11', 'Times tables', '×9', '10 groups, take 1 group away. 9 × 6 = 60 − 6.', times((a, b) => a === 9 || b === 9)),
       level('x-12', 'Times tables', 'Times tables mix', 'Every times fact up to 10 × 10.', times(() => true)),
+    ],
+  },
+  {
+    id: 'divide',
+    name: 'Division',
+    short: 'Division',
+    levels: [
+      level('d-01', 'Division', '÷1 and ÷ itself', 'A number ÷ 1 stays the same. A number ÷ itself is 1.', divisions((d, q) => d === 1 || q === 1)),
+      level('d-02', 'Division', '÷2', 'Split into 2 equal groups: half. 14 ÷ 2 = 7.', divisions((d) => d === 2)),
+      level('d-03', 'Division', '÷10', 'Take the 0 off the end. 60 ÷ 10 = 6.', divisions((d) => d === 10)),
+      level('d-04', 'Division', '÷5', 'Count by 5s until you reach the number. How many 5s?', divisions((d) => d === 5)),
+      level('d-05', 'Division', '÷3', 'Think times: 3 × what = 18? So 18 ÷ 3 = 6.', divisions((d) => d === 3)),
+      level('d-06', 'Division', '÷4', 'Half, then half again. 24 ÷ 4: 12, then 6.', divisions((d) => d === 4)),
+      level('d-07', 'Division', '÷6', 'Think times: 6 × what = 42?', divisions((d) => d === 6)),
+      level('d-08', 'Division', '÷7', 'Think times: 7 × what = 56?', divisions((d) => d === 7)),
+      level('d-09', 'Division', '÷8', 'Half, half, half. 64 ÷ 8: 32, 16, 8.', divisions((d) => d === 8)),
+      level('d-10', 'Division', '÷9', 'Think times: 9 × what = 54?', divisions((d) => d === 9)),
+      level('d-11', 'Division', 'Division mix', 'Every division fact up to 100 ÷ 10.', divisions(() => true)),
     ],
   },
 ];

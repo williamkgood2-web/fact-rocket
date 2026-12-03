@@ -65,14 +65,15 @@ export const worksheetScreen: ScreenFn<{ profileId: string }> = (root, app, s) =
       h(
         'ol',
         { class: `sheet-grid ${stacked ? 'stacked' : 'across'}` },
-        facts.map((f) => h('li', null, problem(f, key))),
+        facts.map((f) => h('li', { class: f.story ? 'story' : null }, problem(f, key))),
       ),
     );
   }
 
   function problem(f: Fact, key: boolean): HTMLElement {
     const blank = h('span', { class: `blank ${key ? 'filled' : ''}` }, key ? String(f.answer) : '');
-    if (stacked && !f.form) {
+    if (f.story) return h('span', { class: 'wprob' }, `${f.story} `, blank);
+    if (stacked && !f.form && f.op !== '÷') {
       return h(
         'span',
         { class: 'vprob' },

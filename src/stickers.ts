@@ -49,6 +49,9 @@ export const STICKERS: Sticker[] = [
   { id: 'times-5', emoji: '✋', name: 'High five', how: 'Pass the ×5 level', earned: (p) => passed(p, 'x-04') },
   { id: 'times-9', emoji: '🧮', name: 'Nifty nines', how: 'Pass the ×9 level', earned: (p) => passed(p, 'x-11') },
   { id: 'times-all', emoji: '🏅', name: 'Times champion', how: 'Pass Times tables mix', earned: (p) => passed(p, 'x-12') },
+  { id: 'missing', emoji: '🔍', name: 'Number detective', how: 'Pass Missing number mix', earned: (p) => passed(p, 'm-06') },
+  { id: 'words', emoji: '📖', name: 'Story solver', how: 'Pass Word problem mix', earned: (p) => passed(p, 'w-06') },
+  { id: 'divide', emoji: '🍕', name: 'Fair sharer', how: 'Pass Division mix', earned: (p) => passed(p, 'd-11') },
 ];
 
 /** Gives her any stickers she has newly earned and returns them (to celebrate on screen). */

@@ -385,7 +385,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
         summary,
         h('label', { class: 'check' }, soundBox, h('span', null, 'Sound effects')),
         canSpeak()
-          ? h('label', { class: 'check' }, readBox, h('span', null, 'Read problems aloud in practice, review and warm-up. Kids can also tap 🔊 to hear one again.'))
+          ? h('label', { class: 'check' }, readBox, h('span', null, 'Read problems aloud in practice, review and warm-up (word problems are always read). Kids can also tap 🔊 to hear one again.'))
           : null,
       ),
       h(
