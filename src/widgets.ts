@@ -1,6 +1,8 @@
 /** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints. */
 import { h, pulse } from './dom';
-import { takeAwayDots } from './engine';
+import { factSpeech, takeAwayDots } from './engine';
+import { canSpeak, speak } from './speech';
+import type { Sticker } from './stickers';
 import { factText, type Fact } from './skills';
 
 export interface NumPad {
@@ -119,3 +121,44 @@ export function hintVisual(f: Fact): HTMLElement {
 }
 
 export { factText };
+
+/** 🔊 button that reads the current problem aloud. Hidden where the browser has no voices. */
+export function speakButton(current: () => Fact | null): HTMLElement {
+  return h(
+    'button',
+    {
+      class: 'icon-btn speak-btn',
+      type: 'button',
+      'aria-label': 'Read it to me',
+      hidden: !canSpeak(),
+      onmousedown: (e: Event) => e.preventDefault(),
+      onclick: () => {
+        const f = current();
+        if (f) speak(factSpeech(f));
+      },
+    },
+    '🔊',
+  );
+}
+
+/** Reads the problem aloud if the grown-up turned read-aloud on. */
+export function autoSpeak(on: boolean, f: Fact): void {
+  if (on) speak(factSpeech(f));
+}
+
+/** "New sticker!" banner for finish screens. */
+export function newStickersView(stickers: Sticker[]): HTMLElement | null {
+  if (!stickers.length) return null;
+  return h(
+    'div',
+    { class: 'new-stickers' },
+    h('p', { class: 'new-stickers-title' }, stickers.length === 1 ? 'New sticker!' : `${stickers.length} new stickers!`),
+    h(
+      'div',
+      { class: 'new-stickers-row' },
+      stickers.map((s) =>
+        h('div', { class: 'sticker earned pop-in' }, h('span', { class: 'sticker-emoji', 'aria-hidden': 'true' }, s.emoji), h('span', { class: 'sticker-name' }, s.name)),
+      ),
+    ),
+  );
+}

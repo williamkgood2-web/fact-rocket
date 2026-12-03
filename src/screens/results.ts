@@ -1,7 +1,9 @@
 import type { App, Screen, ScreenFn } from '../app';
 import { confetti, fmtTime, h, starsView } from '../dom';
 import { factText, type Fact } from '../skills';
+import { stickerById } from '../stickers';
 import { levelById } from '../store';
+import { newStickersView } from '../widgets';
 
 type ResultsScreen = Extract<Screen, { name: 'results' }>;
 
@@ -37,6 +39,7 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
         next
           ? h('p', { class: 'badge unlock' }, `🔓 Unlocked level ${next.index + 1}: ${next.level.name}`)
           : null,
+        newStickersView((s.stickers ?? []).map(stickerById).filter((x) => x != null)),
         wrong.length
           ? h(
               'div',
@@ -92,5 +95,5 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
       ),
     ),
   );
-  if (o.passed) confetti(root);
+  if (o.passed || s.stickers?.length) confetti(root);
 };

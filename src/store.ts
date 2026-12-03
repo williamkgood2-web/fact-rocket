@@ -1,6 +1,6 @@
 /** Saved data: players, settings and progress, kept in this browser's localStorage. */
 import { bumpStreak, recordAnswer, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
-import { TRACKS, getTrack, type Level, type Track } from './skills';
+import { TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
 
 export interface Settings {
   questionCount: number;
@@ -8,6 +8,8 @@ export interface Settings {
   maxMisses: number;
   slowSeconds: number;
   sound: boolean;
+  /** Read problems aloud in the untimed modes. */
+  readAloud: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,12 +18,13 @@ export const DEFAULT_SETTINGS: Settings = {
   maxMisses: 2,
   slowSeconds: 3,
   sound: true,
+  readAloud: false,
 };
 
 export interface TestRecord {
   at: string;
   levelId: string;
-  mode: 'test' | 'practice' | 'placement';
+  mode: 'test' | 'practice' | 'placement' | 'sprint' | 'review';
   total: number;
   correct: number;
   seconds: number;
@@ -41,6 +44,10 @@ export interface Profile {
   /** Levels she placed past in the warm-up without earning stars there. */
   skipped: Record<string, boolean>;
   bestSeconds: Record<string, number>;
+  /** Most right answers in a 60-second Beat my score sprint, per level. */
+  sprintBest: Record<string, number>;
+  /** Sticker id → when she earned it. */
+  stickers: Record<string, string>;
   facts: Record<string, FactStat>;
   history: TestRecord[];
   streak: Streak;
@@ -78,6 +85,8 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
     stars: p.stars ?? {},
     skipped: p.skipped ?? {},
     bestSeconds: p.bestSeconds ?? {},
+    sprintBest: p.sprintBest ?? {},
+    stickers: p.stickers ?? {},
     facts: p.facts ?? {},
     history: p.history ?? [],
     streak: p.streak ?? { count: 0, lastDay: null },
@@ -177,12 +186,12 @@ export function applyTestResult(
   return { unlockedNext, newBest };
 }
 
-export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult[], today: string): void {
+export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult[], today: string, mode: 'practice' | 'review' = 'practice'): void {
   for (const r of firstTries) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
   addHistory(p, {
     at: new Date().toISOString(),
     levelId: level.id,
-    mode: 'practice',
+    mode,
     total: firstTries.length,
     correct: firstTries.filter((r) => r.correct).length,
     seconds: 0,
@@ -212,4 +221,40 @@ export function applyPlacement(p: Profile, placedIndex: number, answers: AnswerR
     passed: true,
   });
   p.streak = bumpStreak(p.streak, today);
+}
+
+export const SPRINT_SECONDS = 60;
+
+/** Saves a Beat my score sprint. Returns her score and the best it had to beat. */
+export function applySprint(
+  p: Profile,
+  level: Level,
+  results: AnswerResult[],
+  today: string,
+): { score: number; prevBest: number | null; newBest: boolean } {
+  for (const r of results) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+  const score = results.filter((r) => r.correct).length;
+  const prevBest = p.sprintBest[level.id] ?? null;
+  const newBest = score > 0 && (prevBest == null || score > prevBest);
+  if (newBest) p.sprintBest[level.id] = score;
+  addHistory(p, {
+    at: new Date().toISOString(),
+    levelId: level.id,
+    mode: 'sprint',
+    total: results.length,
+    correct: score,
+    seconds: SPRINT_SECONDS,
+    passed: newBest && prevBest != null,
+  });
+  p.streak = bumpStreak(p.streak, today);
+  return { score, prevBest, newBest };
+}
+
+/** Every fact in the levels she has open (deduplicated), for the fix-it review. */
+export function openFacts(p: Profile): Fact[] {
+  const seen = new Set<string>();
+  const out: Fact[] = [];
+  for (const l of trackOf(p).levels.slice(0, unlockedIndex(p) + 1))
+    for (const f of l.facts) if (!seen.has(f.key)) (seen.add(f.key), out.push(f));
+  return out;
 }

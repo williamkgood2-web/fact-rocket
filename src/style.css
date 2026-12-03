@@ -1207,3 +1207,199 @@ select:focus-visible {
   font-weight: 800;
   color: var(--muted);
 }
+
+/* ---------- phase 2: home extras ---------- */
+
+.btn-fix {
+  background: var(--warn-bg);
+  color: #8a5300;
+  box-shadow: 0 4px 0 #f2d39a;
+}
+
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.home-grid .btn {
+  padding: 12px 14px;
+  font-size: 17px;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.btn-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.btn-text small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* ---------- read-aloud ---------- */
+
+.problem-wrap {
+  position: relative;
+}
+
+.problem-row {
+  display: contents;
+}
+
+.speak-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+  background: var(--primary-soft);
+  box-shadow: none;
+}
+
+/* ---------- beat my score ---------- */
+
+.pill.score {
+  background: var(--good-bg);
+  color: var(--good);
+}
+
+.sprint-score {
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--good);
+}
+
+/* ---------- stickers ---------- */
+
+.sticker-book {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.sticker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 8px;
+  border-radius: 20px;
+  text-align: center;
+  background: var(--card);
+  box-shadow: 0 4px 0 var(--line);
+}
+
+.sticker-emoji {
+  font-size: 44px;
+  line-height: 1;
+}
+
+.sticker-name {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.sticker.earned .sticker-emoji {
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.12));
+}
+
+.sticker.empty {
+  background: transparent;
+  border: 3px dashed var(--line);
+  box-shadow: none;
+}
+
+.sticker.empty .sticker-emoji {
+  color: var(--line);
+  font-weight: 900;
+}
+
+.sticker.empty .sticker-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.new-stickers {
+  width: 100%;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--warn-bg);
+}
+
+.new-stickers-title {
+  font-weight: 900;
+  font-size: 18px;
+  color: #8a5300;
+  margin-bottom: 8px;
+}
+
+.new-stickers-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.new-stickers .sticker {
+  width: 104px;
+}
+
+.pop-in {
+  animation: pop-in 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.pop-in:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.pop-in:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes pop-in {
+  from {
+    transform: scale(0.2) rotate(-20deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-in {
+    animation: none;
+  }
+}
+
+.home-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-grid > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-content: center;
+}
+
+/* Finish cards that replace a play area: centered, readable width, scroll if short on height. */
+.play-body:has(> .results) {
+  overflow-y: auto;
+}
+
+.play-body > .results {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  align-self: center;
+  flex: none;
+}

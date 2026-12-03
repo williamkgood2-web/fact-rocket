@@ -4,7 +4,8 @@ import { dayKey, PLACEMENT_MS, placementFacts, placementStep, type AnswerResult 
 import type { Fact } from '../skills';
 import { sfx } from '../sound';
 import { applyPlacement, trackOf, unlockedIndex } from '../store';
-import { answerEntry, numPad, problemView } from '../widgets';
+import { answerEntry, autoSpeak, newStickersView, numPad, problemView, speakButton } from '../widgets';
+import { awardStickers } from '../stickers';
 
 /**
  * "Find my level" warm-up. Climbs the levels in order, 2 problems each (2 more if she gets
@@ -60,6 +61,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
   );
   const prob = problemView();
   const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const speakBtn = speakButton(() => current);
   const skipBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: () => answer(null) }, 'Skip ➜');
 
   function start() {
@@ -82,7 +84,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
         levelLabel,
       ),
       climb,
-      h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, prob.el, skipBtn), pad.el),
+      h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), skipBtn), pad.el),
     );
     take(2);
     show();
@@ -98,6 +100,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
     climb.setAttribute('aria-valuenow', String(li + 1));
     climb.setAttribute('aria-valuetext', `Level ${li + 1} of ${levels.length}`);
     shownAt = performance.now();
+    autoSpeak(p.settings.readAloud, current);
   }
 
   function answer(given: number | null) {
@@ -147,6 +150,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
     pad = null;
     current = null;
     applyPlacement(p, index, answers, dayKey());
+    const stickers = awardStickers(p);
     app.save();
     const level = levels[index];
     const right = answers.filter((r) => r.correct).length;
@@ -161,6 +165,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
           h('p', { class: 'muted' }, level.tip),
           right > 0 ? h('p', { class: 'results-line' }, `${right} of ${answers.length} warm-up problems right`) : null,
           unlockedIndex(p) > 0 ? h('p', { class: 'badge unlock' }, `🔓 Levels 1–${unlockedIndex(p) + 1} are open`) : null,
+          newStickersView(stickers),
           h(
             'div',
             { class: 'stack' },

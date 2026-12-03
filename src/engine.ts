@@ -211,3 +211,25 @@ export function placementFacts(
   }
   return out;
 }
+
+// ---------- fix-it review ----------
+
+/** Facts she has missed recently or answers slowly, missed ones first. Duplicates (same key) removed. */
+export function weakFacts(pool: Fact[], stats: Record<string, FactStat>, slowMs: number): Fact[] {
+  const seen = new Set<string>();
+  const missed: Fact[] = [];
+  const slow: Fact[] = [];
+  for (const f of pool) {
+    if (seen.has(f.key)) continue;
+    seen.add(f.key);
+    const s = factStatus(stats[f.key], slowMs);
+    if (s === 'missed') missed.push(f);
+    else if (s === 'slow') slow.push(f);
+  }
+  return [...missed, ...slow];
+}
+
+/** Speakable text for a fact, e.g. "13 minus 5". */
+export function factSpeech(f: Fact): string {
+  return `${f.a} ${f.op === '+' ? 'plus' : 'minus'} ${f.b}`;
+}

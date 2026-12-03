@@ -10,8 +10,11 @@ import {
   takeAwayDots,
   placementFacts,
   placementStep,
+  factSpeech,
+  weakFacts,
 } from './engine';
-import { applyPlacement, applyTestResult, newProfile, parseData, unlockedIndex } from './store';
+import { applyPlacement, applySprint, applyTestResult, newProfile, openFacts, parseData, unlockedIndex } from './store';
+import { STICKERS, awardStickers } from './stickers';
 import { TRACKS } from './skills';
 
 const track = TRACKS[0];
@@ -202,5 +205,52 @@ describe('placement', () => {
     applyPlacement(p, 2, [], '2026-12-04');
     expect(unlockedIndex(p)).toBe(5);
     expect(p.selectedLevelId).toBe(track.levels[2].id);
+  });
+});
+
+describe('beat my score', () => {
+  const level = track.levels[0];
+  const run = (right: number, wrong: number) => [
+    ...level.facts.slice(0, right).map((fact) => ({ fact, given: fact.answer, correct: true, ms: 1500 })),
+    ...level.facts.slice(0, wrong).map((fact) => ({ fact, given: fact.answer + 1, correct: false, ms: 1500 })),
+  ];
+
+  it('keeps the best score per level and says when she beat it', () => {
+    const p = newProfile('Test', '🦊');
+    expect(applySprint(p, level, run(8, 2), '2026-12-03')).toEqual({ score: 8, prevBest: null, newBest: true });
+    expect(applySprint(p, level, run(6, 0), '2026-12-03')).toEqual({ score: 6, prevBest: 8, newBest: false });
+    expect(applySprint(p, level, run(11, 1), '2026-12-03')).toEqual({ score: 11, prevBest: 8, newBest: true });
+    expect(p.sprintBest[level.id]).toBe(11);
+  });
+});
+
+describe('fix-it review', () => {
+  it('finds missed facts first, then slow ones, from open levels only', () => {
+    const p = newProfile('Test', '🦊');
+    p.unlocked[track.id] = 2;
+    p.facts['2+2'] = recordAnswer(undefined, true, 6000);
+    p.facts['1+5'] = recordAnswer(undefined, false, 2000);
+    p.facts['8+5'] = recordAnswer(undefined, false, 2000);
+    p.facts['0+0'] = recordAnswer(undefined, true, 900);
+    const weak = weakFacts(openFacts(p), p.facts, 3000).map((f) => f.key);
+    expect(weak).toEqual(['1+5', '2+2']);
+  });
+});
+
+describe('stickers', () => {
+  it('awards each sticker once, when it is earned', () => {
+    const p = newProfile('Test', '🦊');
+    expect(awardStickers(p)).toEqual([]);
+    applySprint(p, track.levels[0], track.levels[0].facts.slice(0, 12).map((fact) => ({ fact, given: fact.answer, correct: true, ms: 900 })), '2026-12-03');
+    expect(awardStickers(p).map((s) => s.id)).toEqual(['blast-off', 'sprint-10']);
+    expect(awardStickers(p)).toEqual([]);
+  });
+
+  it('sticker ids are unique', () => {
+    expect(new Set(STICKERS.map((s) => s.id)).size).toBe(STICKERS.length);
+  });
+
+  it('reads facts aloud as words', () => {
+    expect(factSpeech(track.levels[10].facts[0])).toMatch(/^\d+ minus \d+$/);
   });
 });

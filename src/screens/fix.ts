@@ -2,7 +2,7 @@ import type { Screen, ScreenFn } from '../app';
 import { confetti, h } from '../dom';
 import { factText, type Fact } from '../skills';
 import { sfx } from '../sound';
-import { answerEntry, hintVisual, numPad, problemView } from '../widgets';
+import { answerEntry, autoSpeak, hintVisual, numPad, problemView, speakButton } from '../widgets';
 
 /** Walk back through missed facts with a ten-frame picture until each one is right. */
 export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, s) => {
@@ -21,7 +21,13 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     onBack: () => !locked && entry.back(),
     onGo: check,
   });
-  const body = h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, prob.el, msg, hint), pad.el);
+  const speakBtn = speakButton(() => s.facts[i] ?? null);
+  const body = h(
+    'main',
+    { class: 'play-body' },
+    h('div', { class: 'problem-wrap' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint),
+    pad.el,
+  );
 
   root.append(
     h(
@@ -47,6 +53,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     msg.textContent = 'Use the dots to help.';
     msg.className = 'msg';
     hint.replaceChildren(hintVisual(f));
+    autoSpeak(app.profile.settings.readAloud, f);
   }
 
   function check() {

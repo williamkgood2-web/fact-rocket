@@ -2,6 +2,7 @@ import type { ScreenFn } from '../app';
 import { confirmBox, fmtTime, h } from '../dom';
 import { buildTest, dayKey, scoreTest, type AnswerResult } from '../engine';
 import { sfx } from '../sound';
+import { awardStickers } from '../stickers';
 import { applyTestResult, levelById } from '../store';
 import { answerEntry, numPad, problemView } from '../widgets';
 
@@ -116,6 +117,7 @@ export const testScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     const seconds = Math.min(rules.timeSeconds, Math.round((performance.now() - startedAt) / 1000));
     const outcome = scoreTest(results, rules);
     const r = applyTestResult(p, level, index, results, outcome, seconds, dayKey());
+    const stickers = awardStickers(p).map((x) => x.id);
     app.save();
     if (outcome.passed) sfx.fanfare();
     app.go({
@@ -126,6 +128,7 @@ export const testScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
       seconds,
       unlockedNext: r.unlockedNext?.id ?? null,
       newBest: r.newBest,
+      stickers,
     });
   }
 

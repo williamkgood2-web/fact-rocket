@@ -2,14 +2,23 @@ import type { ScreenFn } from '../app';
 import { fmtTime, h } from '../dom';
 import { currentStreak, dayKey, factStatus, type FactStatus } from '../engine';
 import { factText, makeFact, type Fact } from '../skills';
-import { parseData, trackOf, unlockedIndex, type AppData, type Profile } from '../store';
+import { parseData, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
+import { canSpeak, speak } from '../speech';
 
 const STATUS_LABEL: Record<FactStatus, string> = {
   fast: 'Knows it fast',
   slow: 'Slow',
   missed: 'Missed recently',
   new: 'Not seen yet',
+};
+
+const MODE_LABEL: Record<TestRecord['mode'], string> = {
+  test: 'Test',
+  practice: 'Practice',
+  review: 'Fix-it review',
+  sprint: 'Beat my score',
+  placement: 'Warm-up (placed here)',
 };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -102,6 +111,15 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       save();
     },
   });
+  const readBox = h('input', {
+    type: 'checkbox',
+    checked: st.readAloud,
+    onchange: (e: Event) => {
+      st.readAloud = (e.target as HTMLInputElement).checked;
+      save();
+      if (st.readAloud) speak('8 plus 5');
+    },
+  });
 
   const summary = h('p', { class: 'note' }, passRule());
 
@@ -183,10 +201,10 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
                 null,
                 h('td', null, new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })),
                 h('td', null, levelName(r.levelId)),
-                h('td', null, r.mode === 'test' ? 'Test' : r.mode === 'placement' ? 'Warm-up (placed here)' : 'Practice'),
+                h('td', null, MODE_LABEL[r.mode]),
                 h('td', null, `${r.correct}/${r.total}`),
-                h('td', null, r.mode === 'test' ? fmtTime(r.seconds) : '—'),
-                h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : ''),
+                h('td', null, r.mode === 'test' || r.mode === 'sprint' ? fmtTime(r.seconds) : '—'),
+                h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : r.mode === 'sprint' && r.passed ? '📈' : ''),
               ),
             ),
           ),
@@ -237,8 +255,8 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     app.go(data.profiles.length ? { name: 'parent' } : { name: 'welcome' });
   };
   const resetProgress = () => {
-    if (!confirm(`Clear ${p.name}'s stars, history and fact map? Settings stay. This can’t be undone.`)) return;
-    Object.assign(p, { stars: {}, bestSeconds: {}, facts: {}, history: [], streak: { count: 0, lastDay: null } });
+    if (!confirm(`Clear ${p.name}'s stars, stickers, scores, history and fact map? Settings stay. This can’t be undone.`)) return;
+    Object.assign(p, { stars: {}, bestSeconds: {}, sprintBest: {}, stickers: {}, skipped: {}, facts: {}, history: [], streak: { count: 0, lastDay: null } });
     app.save();
     reload();
   };
@@ -307,6 +325,9 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
         ),
         summary,
         h('label', { class: 'check' }, soundBox, h('span', null, 'Sound effects')),
+        canSpeak()
+          ? h('label', { class: 'check' }, readBox, h('span', null, 'Read problems aloud in practice, review and warm-up. Kids can also tap 🔊 to hear one again.'))
+          : null,
       ),
       h(
         'section',

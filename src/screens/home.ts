@@ -1,7 +1,8 @@
 import type { ScreenFn } from '../app';
 import { fmtTime, h, starsView } from '../dom';
-import { currentStreak, dayKey } from '../engine';
-import { activeLevel, trackOf } from '../store';
+import { currentStreak, dayKey, weakFacts } from '../engine';
+import { STICKERS } from '../stickers';
+import { activeLevel, openFacts, trackOf } from '../store';
 
 export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const p = app.profile;
@@ -11,6 +12,9 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const st = p.settings;
   const best = p.bestSeconds[level.id];
   const many = app.data.profiles.length > 1;
+  const weak = weakFacts(openFacts(p), p.facts, st.slowSeconds * 1000);
+  const sprintBest = p.sprintBest[level.id] ?? null;
+  const stickerCount = STICKERS.filter((x) => p.stickers[x.id]).length;
 
   root.append(
     h(
@@ -76,11 +80,35 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
           h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '💡'),
           'Practice',
         ),
+        weak.length
+          ? h(
+              'button',
+              { class: 'btn btn-fix', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id, review: true }) },
+              h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '🛠️'),
+              `Fix-it review · ${weak.length} fact${weak.length === 1 ? '' : 's'}`,
+            )
+          : null,
         h(
-          'button',
-          { class: 'btn', type: 'button', onclick: () => app.go({ name: 'levels' }) },
-          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '🗺️'),
-          'All levels',
+          'div',
+          { class: 'home-grid' },
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) },
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '⚡'),
+            h('span', { class: 'btn-text' }, 'Beat my score', sprintBest != null ? h('small', null, `Best: ${sprintBest}`) : null),
+          ),
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'stickers' }) },
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '📒'),
+            h('span', { class: 'btn-text' }, 'My stickers', h('small', null, `${stickerCount} of ${STICKERS.length}`)),
+          ),
+          h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'levels' }) },
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '🗺️'),
+            h('span', { class: 'btn-text' }, 'All levels'),
+          ),
         ),
       ),
       h(

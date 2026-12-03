@@ -1,18 +1,28 @@
 import type { ScreenFn } from '../app';
 import { confetti, h, starsView } from '../dom';
-import { dayKey, pickPractice, type AnswerResult } from '../engine';
+import { buildTest, dayKey, pickPractice, shuffle, weakFacts, type AnswerResult } from '../engine';
 import { factText } from '../skills';
 import { sfx } from '../sound';
-import { applyPractice, levelById } from '../store';
-import { answerEntry, hintVisual, numPad, problemView } from '../widgets';
+import { awardStickers } from '../stickers';
+import { applyPractice, levelById, openFacts } from '../store';
+import { answerEntry, autoSpeak, hintVisual, newStickersView, numPad, problemView, speakButton } from '../widgets';
 
 const ROUND = 10;
 
 /** Untimed practice with instant feedback and ten-frame hints. Leans toward weak facts. */
-export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
+export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (root, app, s) => {
   const p = app.profile;
   const { level, index } = levelById(p, s.levelId);
-  const qs = pickPractice(level.facts, p.facts, ROUND, p.settings.slowSeconds * 1000);
+  const slowMs = p.settings.slowSeconds * 1000;
+  // Fix-it review: only her missed and slow facts from every open level, each at least once.
+  const weak = s.review ? weakFacts(openFacts(p), p.facts, slowMs) : [];
+  const qs = s.review
+    ? buildTest(shuffle(weak), Math.min(ROUND, weak.length >= 5 ? weak.length : weak.length * 2))
+    : pickPractice(level.facts, p.facts, ROUND, slowMs);
+  if (!qs.length) {
+    app.go({ name: 'home' });
+    return;
+  }
   const firstTries: AnswerResult[] = [];
   let i = 0;
   let tries = 0;
@@ -27,6 +37,7 @@ export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const entry = answerEntry(2, (v) => prob.setAnswer(v));
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
+  const speakBtn = speakButton(() => qs[i] ?? null);
   const hintBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: showHint }, '💡 Show me');
   const pad = numPad({
     onDigit: (d) => !locked && entry.digit(d),
@@ -36,7 +47,7 @@ export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const body = h(
     'main',
     { class: 'play-body' },
-    h('div', { class: 'problem-wrap' }, prob.el, msg, hint, hintBtn),
+    h('div', { class: 'problem-wrap' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint, hintBtn),
     pad.el,
   );
 
@@ -48,7 +59,7 @@ export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
         'header',
         { class: 'play-top' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop practice', onclick: () => app.go({ name: 'home' }) }, '✕'),
-        h('div', { class: 'play-title' }, `Practice · Level ${index + 1} · ${level.name}`),
+        h('div', { class: 'play-title' }, s.review ? '🛠️ Fix-it review' : `Practice · Level ${index + 1} · ${level.name}`),
         counter,
       ),
       body,
@@ -66,6 +77,7 @@ export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     hint.replaceChildren();
     hintBtn.hidden = false;
     shownAt = performance.now();
+    autoSpeak(p.settings.readAloud, qs[i]);
   }
 
   function showHint() {
@@ -111,22 +123,28 @@ export const practiceScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   }
 
   function finish() {
-    applyPractice(p, level, firstTries, dayKey());
+    applyPractice(p, level, firstTries, dayKey(), s.review ? 'review' : 'practice');
+    const stickers = awardStickers(p);
+    const moreToFix = s.review && weakFacts(openFacts(p), p.facts, slowMs).length > 0;
     app.save();
     pad.destroy();
-    const stars = firstTryRight >= 9 ? 3 : firstTryRight >= 7 ? 2 : 1;
+    const ratio = firstTryRight / qs.length;
+    const stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1;
     body.replaceChildren(
       h(
         'div',
         { class: 'card results' },
         h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '⭐'),
-        h('h1', null, 'Nice practice!'),
+        h('h1', null, s.review ? 'Review done!' : 'Nice practice!'),
         h('p', { class: 'results-line' }, `${firstTryRight} of ${qs.length} right on the first try`),
         starsView(stars, 3, 'huge'),
+        newStickersView(stickers),
         h(
           'div',
           { class: 'stack' },
-          h('button', { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id }) }, 'Practice again'),
+          !s.review || moreToFix
+            ? h('button', { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id, review: s.review }) }, s.review ? 'Review again' : 'Practice again')
+            : h('p', { class: 'badge good' }, '✨ Nothing left to fix right now!'),
           h('button', { class: 'btn btn-primary', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) }, '⏱️ Take the timed test'),
           h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '🏠 Home'),
         ),

@@ -16,9 +16,12 @@ export type Screen =
       seconds: number;
       unlockedNext: string | null;
       newBest: boolean;
+      stickers: string[];
     }
   | { name: 'fix'; facts: Fact[]; then: Screen }
-  | { name: 'practice'; levelId: string }
+  | { name: 'practice'; levelId: string; review?: boolean }
+  | { name: 'sprint'; levelId: string }
+  | { name: 'stickers' }
   | { name: 'gate'; then: Screen }
   | { name: 'parent'; profileId?: string }
   | { name: 'placement'; then: 'home' | 'parent' };
