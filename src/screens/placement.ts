@@ -1,0 +1,179 @@
+import type { ScreenFn } from '../app';
+import { confetti, confirmBox, h } from '../dom';
+import { dayKey, PLACEMENT_MS, placementFacts, placementStep, type AnswerResult } from '../engine';
+import type { Fact } from '../skills';
+import { sfx } from '../sound';
+import { applyPlacement, trackOf, unlockedIndex } from '../store';
+import { answerEntry, numPad, problemView } from '../widgets';
+
+/**
+ * "Find my level" warm-up. Climbs the levels in order, 2 problems each (2 more if she gets
+ * one of two), and stops at the first level she hasn't mastered. No timer shown, no red X's.
+ */
+export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app, s) => {
+  const p = app.profile;
+  const levels = trackOf(p).levels;
+  const done = () => app.go(s.then === 'parent' ? { name: 'parent', profileId: p.id } : { name: 'home' });
+
+  const used = new Set<string>();
+  const answers: AnswerResult[] = [];
+  let li = 0;
+  let ok: boolean[] = [];
+  let queue: Fact[] = [];
+  let current: Fact | null = null;
+  let shownAt = 0;
+  let locked = false;
+  let pad: ReturnType<typeof numPad> | null = null;
+  const timeouts: number[] = [];
+
+  const take = (n: number) => {
+    const fs = placementFacts(levels, li, used, n);
+    fs.forEach((f) => used.add(f.key));
+    queue.push(...fs);
+  };
+
+  const screen = h('div', { class: 'screen narrow' });
+  root.append(screen);
+
+  // ---------- intro ----------
+  screen.append(
+      h(
+        'section',
+        { class: 'card results' },
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '🚀'),
+        h('h1', null, 'Warm-up time!'),
+        h('p', { class: 'results-line' }, `Let's see how high your rocket can fly, ${p.name}.`),
+        h('p', { class: 'muted' }, "Answer each one as quick as you can. If you don't know one, tap Skip."),
+        h('div', { class: 'stack' }, h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: start }, 'Start')),
+      ),
+      h('button', { class: 'link-btn center-link', type: 'button', onclick: done }, s.then === 'parent' ? '← Back' : 'Not now'),
+  );
+
+  // ---------- play ----------
+  const levelLabel = h('span', { class: 'pill' });
+  const rocket = h('span', { class: 'climb-rocket', 'aria-hidden': 'true' }, '🚀');
+  const climb = h(
+    'div',
+    { class: 'climb', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(levels.length) },
+    h('div', { class: 'climb-fill' }),
+    rocket,
+  );
+  const prob = problemView();
+  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const skipBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: () => answer(null) }, 'Skip ➜');
+
+  function start() {
+    pad = numPad({
+      onDigit: (d) => !locked && entry.digit(d),
+      onBack: () => !locked && entry.back(),
+      onGo: () => {
+        if (locked) return;
+        if (entry.value === '') return prob.flash('shake');
+        answer(Number(entry.value));
+      },
+    });
+    screen.className = 'screen play';
+    screen.replaceChildren(
+      h(
+        'header',
+        { class: 'play-top' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop the warm-up', onclick: askStop }, '✕'),
+        h('div', { class: 'play-title' }, 'Warm-up'),
+        levelLabel,
+      ),
+      climb,
+      h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, prob.el, skipBtn), pad.el),
+    );
+    take(2);
+    show();
+  }
+
+  function show() {
+    current = queue.shift()!;
+    prob.setFact(current);
+    entry.clear();
+    levelLabel.textContent = `Level ${li + 1}`;
+    const pct = levels.length > 1 ? (li / (levels.length - 1)) * 100 : 0;
+    climb.style.setProperty('--climb', `${pct}%`);
+    climb.setAttribute('aria-valuenow', String(li + 1));
+    climb.setAttribute('aria-valuetext', `Level ${li + 1} of ${levels.length}`);
+    shownAt = performance.now();
+  }
+
+  function answer(given: number | null) {
+    if (locked || !current) return;
+    const ms = performance.now() - shownAt;
+    const correct = given === current.answer;
+    answers.push({ fact: current, given, correct, ms });
+    ok.push(correct && ms <= PLACEMENT_MS);
+    // Gentle feedback only: a happy sound when right, nothing scary when not.
+    if (correct) {
+      sfx.good();
+      prob.flash('good');
+    } else sfx.tick();
+    locked = true;
+    timeouts.push(window.setTimeout(() => ((locked = false), advance()), correct ? 450 : 300));
+  }
+
+  function advance() {
+    const step = placementStep(ok);
+    if (step === 'stop') return finish(li, false);
+    if (step === 'pass') {
+      li++;
+      ok = [];
+      if (li >= levels.length) return finish(levels.length - 1, true);
+      take(2);
+    } else if (step === 'more') take(2);
+    // A level with too few facts to ask more: judge on what she answered.
+    if (!queue.length) {
+      const right = ok.filter(Boolean).length;
+      if (right * 4 >= ok.length * 3) {
+        ok = [true, true];
+        return advance();
+      }
+      return finish(li, false);
+    }
+    show();
+  }
+
+  function askStop() {
+    confirmBox(root, `Stop the warm-up? ${p.name} will start at level ${li + 1}: ${levels[li].name}.`, 'Stop here', 'Keep going', () =>
+      finish(li, false),
+    );
+  }
+
+  function finish(index: number, all: boolean) {
+    pad?.destroy();
+    pad = null;
+    current = null;
+    applyPlacement(p, index, answers, dayKey());
+    app.save();
+    const level = levels[index];
+    const right = answers.filter((r) => r.correct).length;
+    screen.className = 'screen narrow';
+    screen.replaceChildren(
+        h(
+          'section',
+          { class: 'card results' },
+          h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '🚀'),
+          h('h1', null, all ? 'Wow, you know them all!' : 'Your rocket starts at'),
+          h('p', { class: 'placed-level' }, `Level ${index + 1}: ${level.name}`),
+          h('p', { class: 'muted' }, level.tip),
+          right > 0 ? h('p', { class: 'results-line' }, `${right} of ${answers.length} warm-up problems right`) : null,
+          unlockedIndex(p) > 0 ? h('p', { class: 'badge unlock' }, `🔓 Levels 1–${unlockedIndex(p) + 1} are open`) : null,
+          h(
+            'div',
+            { class: 'stack' },
+            h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: done }, s.then === 'parent' ? 'Back to Grown-ups' : "Let's go!"),
+          ),
+        ),
+    );
+    sfx.fanfare();
+    confetti(root);
+  }
+
+  return () => {
+    timeouts.forEach((t) => window.clearTimeout(t));
+    pad?.destroy();
+  };
+};

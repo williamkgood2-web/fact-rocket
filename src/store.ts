@@ -21,7 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface TestRecord {
   at: string;
   levelId: string;
-  mode: 'test' | 'practice';
+  mode: 'test' | 'practice' | 'placement';
   total: number;
   correct: number;
   seconds: number;
@@ -38,6 +38,8 @@ export interface Profile {
   unlocked: Record<string, number>;
   selectedLevelId: string | null;
   stars: Record<string, number>;
+  /** Levels she placed past in the warm-up without earning stars there. */
+  skipped: Record<string, boolean>;
   bestSeconds: Record<string, number>;
   facts: Record<string, FactStat>;
   history: TestRecord[];
@@ -74,6 +76,7 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
     unlocked: p.unlocked ?? { [trackId]: 0 },
     selectedLevelId: p.selectedLevelId ?? null,
     stars: p.stars ?? {},
+    skipped: p.skipped ?? {},
     bestSeconds: p.bestSeconds ?? {},
     facts: p.facts ?? {},
     history: p.history ?? [],
@@ -182,6 +185,29 @@ export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult
     mode: 'practice',
     total: firstTries.length,
     correct: firstTries.filter((r) => r.correct).length,
+    seconds: 0,
+    passed: true,
+  });
+  p.streak = bumpStreak(p.streak, today);
+}
+
+/**
+ * Result of the "Find my level" warm-up. Opens every level up to the placed one (never locks
+ * anything she already had), marks the ones she skipped past, and records her answers.
+ */
+export function applyPlacement(p: Profile, placedIndex: number, answers: AnswerResult[], today: string): void {
+  const t = trackOf(p);
+  const index = Math.max(0, Math.min(placedIndex, t.levels.length - 1));
+  for (const r of answers) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+  for (const l of t.levels.slice(0, index)) if (!p.stars[l.id]) p.skipped[l.id] = true;
+  p.unlocked[t.id] = Math.max(unlockedIndex(p), index);
+  p.selectedLevelId = t.levels[index].id;
+  addHistory(p, {
+    at: new Date().toISOString(),
+    levelId: t.levels[index].id,
+    mode: 'placement',
+    total: answers.length,
+    correct: answers.filter((r) => r.correct).length,
     seconds: 0,
     passed: true,
   });

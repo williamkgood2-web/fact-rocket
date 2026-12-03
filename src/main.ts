@@ -13,6 +13,7 @@ import { fixScreen } from './screens/fix';
 import { practiceScreen } from './screens/practice';
 import { gateScreen } from './screens/gate';
 import { parentScreen } from './screens/parent';
+import { placementScreen } from './screens/placement';
 
 const root = document.getElementById('app')!;
 let cleanup: void | (() => void);
@@ -61,6 +62,8 @@ function render(s: Screen): void | (() => void) {
       return gateScreen(root, app, s);
     case 'parent':
       return parentScreen(root, app, s);
+    case 'placement':
+      return placementScreen(root, app, s);
   }
 }
 

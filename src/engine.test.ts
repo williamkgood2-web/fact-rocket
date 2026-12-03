@@ -8,8 +8,10 @@ import {
   recordAnswer,
   scoreTest,
   takeAwayDots,
+  placementFacts,
+  placementStep,
 } from './engine';
-import { applyTestResult, newProfile, parseData, unlockedIndex } from './store';
+import { applyPlacement, applyTestResult, newProfile, parseData, unlockedIndex } from './store';
 import { TRACKS } from './skills';
 
 const track = TRACKS[0];
@@ -154,5 +156,51 @@ describe('progress', () => {
     const d = parseData(text);
     expect(d.profiles[0].settings.questionCount).toBe(20);
     expect(d.profiles[0].settings.timeSeconds).toBe(120);
+  });
+});
+
+describe('placement', () => {
+  it('two right moves up, two wrong stops, one of two asks more', () => {
+    expect(placementStep([true])).toBeNull();
+    expect(placementStep([true, true])).toBe('pass');
+    expect(placementStep([false, false])).toBe('stop');
+    expect(placementStep([true, false])).toBe('more');
+    expect(placementStep([false, true, true])).toBeNull();
+    expect(placementStep([true, false, false])).toBe('stop');
+    expect(placementStep([false, true, true, true])).toBe('pass');
+    expect(placementStep([true, false, true, false])).toBe('stop');
+  });
+
+  it('asks facts that are new at each level when it can', () => {
+    for (let i = 0; i < track.levels.length; i++) {
+      const fs = placementFacts(track.levels, i, new Set(), 4);
+      expect(fs.length, track.levels[i].id).toBe(Math.min(4, track.levels[i].facts.length));
+      expect(new Set(fs.map((f) => f.key)).size).toBe(fs.length);
+      for (const f of fs) expect(track.levels[i].facts.some((x) => x.key === f.key)).toBe(true);
+    }
+    const earlier = new Set(track.levels.slice(0, 6).flatMap((l) => l.facts.map((f) => f.key)));
+    for (const f of placementFacts(track.levels, 6, new Set(), 4)) expect(earlier.has(f.key), f.key).toBe(false);
+  });
+
+  it('does not repeat facts already asked', () => {
+    const first = placementFacts(track.levels, 2, new Set(), 2);
+    const used = new Set(first.map((f) => f.key));
+    for (const f of placementFacts(track.levels, 2, used, 2)) expect(used.has(f.key)).toBe(false);
+  });
+
+  it('placing unlocks lower levels as skipped ahead and keeps earned levels', () => {
+    const p = newProfile('Test', '🦊');
+    p.stars[track.levels[0].id] = 2;
+    applyPlacement(p, 5, [{ fact: track.levels[0].facts[3], given: 1, correct: true, ms: 1200 }], '2026-12-03');
+    expect(unlockedIndex(p)).toBe(5);
+    expect(p.selectedLevelId).toBe(track.levels[5].id);
+    expect(p.skipped[track.levels[0].id]).toBeUndefined();
+    expect(p.skipped[track.levels[4].id]).toBe(true);
+    expect(p.skipped[track.levels[5].id]).toBeUndefined();
+    expect(p.facts[track.levels[0].facts[3].key].tries).toBe(1);
+    // A later re-check that places lower does not lock anything she already had.
+    applyPlacement(p, 2, [], '2026-12-04');
+    expect(unlockedIndex(p)).toBe(5);
+    expect(p.selectedLevelId).toBe(track.levels[2].id);
   });
 });

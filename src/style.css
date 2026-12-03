@@ -1124,3 +1124,86 @@ select:focus-visible {
   flex-wrap: wrap;
   gap: 10px;
 }
+
+/* ---------- placement warm-up ---------- */
+
+[hidden] {
+  display: none !important;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+  font: inherit;
+  padding: 12px 14px;
+  border: 3px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  color: inherit;
+}
+
+.choice b {
+  font-size: 17px;
+}
+
+.choice small {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.choice.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.center-link {
+  align-self: center;
+}
+
+.climb {
+  --climb: 0%;
+  position: relative;
+  height: 14px;
+  margin: 6px 22px 4px;
+  border-radius: 99px;
+  background: var(--primary-soft);
+}
+
+.climb-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--climb);
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.6s ease;
+}
+
+.climb-rocket {
+  position: absolute;
+  top: 50%;
+  left: var(--climb);
+  font-size: 28px;
+  line-height: 1;
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition: left 0.6s ease;
+}
+
+.placed-level {
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 900;
+  color: var(--primary-dark);
+}
+
+.skipped-tag {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}

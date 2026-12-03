@@ -44,7 +44,11 @@ export const levelsScreen: ScreenFn<unknown> = (root, app) => {
                 },
                 h('span', { class: 'level-num' }, locked ? '🔒' : String(i + 1)),
                 h('span', { class: 'level-tile-name' }, l.name),
-                locked ? h('span', { class: 'muted small' }, 'Locked') : starsView(p.stars[l.id] ?? 0),
+                locked
+                  ? h('span', { class: 'muted small' }, 'Locked')
+                  : !p.stars[l.id] && p.skipped[l.id]
+                    ? h('span', { class: 'skipped-tag' }, '⏩ Skipped ahead')
+                    : starsView(p.stars[l.id] ?? 0),
               );
             }),
           ),

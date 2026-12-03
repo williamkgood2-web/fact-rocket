@@ -40,6 +40,39 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
     levels.map((l, i) => h('option', { value: String(i) }, `${i + 1}. ${l.name}`)),
   ) as HTMLSelectElement;
 
+  let findLevel = true;
+  const pickField = h(
+    'label',
+    { class: 'field', hidden: true },
+    h('span', null, 'Start at level'),
+    start,
+    h('small', { class: 'muted' }, 'Earlier levels stay open for review. You can change this later.'),
+  );
+  const choice = (find: boolean, title: string, sub: string) =>
+    h(
+      'button',
+      {
+        class: `choice ${find === findLevel ? 'on' : ''}`,
+        type: 'button',
+        'aria-pressed': String(find === findLevel),
+        onclick: () => {
+          findLevel = find;
+          choices.forEach((b, i) => {
+            const on = (i === 0) === find;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', String(on));
+          });
+          pickField.hidden = find;
+        },
+      },
+      h('b', null, title),
+      h('small', null, sub),
+    );
+  const choices = [
+    choice(true, '🚀 Find my level', 'A short warm-up, about 3 minutes'),
+    choice(false, '🔢 I’ll pick a level', 'Choose where to start yourself'),
+  ];
+
   const create = () => {
     const n = name.value.trim();
     if (!n) {
@@ -47,11 +80,13 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       name.focus();
       return;
     }
-    const p = newProfile(n, avatar, Number(start.value));
+    const p = newProfile(n, avatar, findLevel ? 0 : Number(start.value));
     app.data.profiles.push(p);
     app.data.activeId = p.id;
     app.save();
-    app.go(s.fromParent ? { name: 'parent', profileId: p.id } : { name: 'home' });
+    const then = s.fromParent ? 'parent' : 'home';
+    if (findLevel) app.go({ name: 'placement', then });
+    else app.go(s.fromParent ? { name: 'parent', profileId: p.id } : { name: 'home' });
   };
 
   root.append(
@@ -69,13 +104,8 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
         h('label', { class: 'field' }, h('span', null, 'Name'), name),
         error,
         h('div', { class: 'field' }, h('span', null, 'Pick a buddy'), h('div', { class: 'avatar-grid' }, avatarButtons)),
-        h(
-          'label',
-          { class: 'field' },
-          h('span', null, 'Start at level'),
-          start,
-          h('small', { class: 'muted' }, 'Earlier levels stay open for review. You can change this later.'),
-        ),
+        h('div', { class: 'field' }, h('span', null, 'Starting level'), h('div', { class: 'choices' }, choices)),
+        pickField,
         h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: create }, s.fromParent ? 'Add player' : "Let's go"),
       ),
     ),

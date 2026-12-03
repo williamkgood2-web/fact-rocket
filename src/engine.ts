@@ -164,3 +164,50 @@ export function bumpStreak(s: Streak, today: string): Streak {
 export function currentStreak(s: Streak, today: string): number {
   return s.lastDay === today || s.lastDay === shiftDay(today, -1) ? s.count : 0;
 }
+
+// ---------- placement warm-up ----------
+
+/** An answer counts toward placement only if it is right and quick enough to show she knows it. */
+export const PLACEMENT_MS = 5000;
+
+export type PlacementStep = 'pass' | 'more' | 'stop';
+
+/**
+ * After each problem at a level: 2 asked, both right → pass; both wrong → stop.
+ * One of two → ask 2 more and need 3 of 4.
+ */
+export function placementStep(ok: boolean[]): PlacementStep | null {
+  const right = ok.filter(Boolean).length;
+  if (ok.length < 2) return null;
+  if (ok.length === 2) return right === 2 ? 'pass' : right === 0 ? 'stop' : 'more';
+  if (ok.length < 4) return right >= 3 ? 'pass' : right + (4 - ok.length) < 3 ? 'stop' : null;
+  return right >= 3 ? 'pass' : 'stop';
+}
+
+/**
+ * Problems to ask for one level: facts this level adds that earlier levels don't have,
+ * not asked yet, and not the trivial "+ 0" / "− 0" kind past level 1.
+ */
+export function placementFacts(
+  levels: { facts: Fact[] }[],
+  index: number,
+  used: Set<string>,
+  count: number,
+  rand = Math.random,
+): Fact[] {
+  const earlier = new Set(levels.slice(0, index).flatMap((l) => l.facts.map((f) => f.key)));
+  const own = levels[index].facts.filter((f) => !used.has(f.key));
+  const tiers = [
+    own.filter((f) => !earlier.has(f.key) && (index === 0 || f.b !== 0)),
+    own.filter((f) => !earlier.has(f.key)),
+    own,
+  ];
+  const out: Fact[] = [];
+  for (const tier of tiers) {
+    for (const f of shuffle(tier, rand)) {
+      if (out.length >= count) break;
+      if (!out.some((x) => x.key === f.key)) out.push(f);
+    }
+  }
+  return out;
+}

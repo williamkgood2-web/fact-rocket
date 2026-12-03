@@ -20,7 +20,8 @@ export type Screen =
   | { name: 'fix'; facts: Fact[]; then: Screen }
   | { name: 'practice'; levelId: string }
   | { name: 'gate'; then: Screen }
-  | { name: 'parent'; profileId?: string };
+  | { name: 'parent'; profileId?: string }
+  | { name: 'placement'; then: 'home' | 'parent' };
 
 export interface App {
   data: AppData;

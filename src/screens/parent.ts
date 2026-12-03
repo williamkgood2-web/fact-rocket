@@ -183,7 +183,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
                 null,
                 h('td', null, new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })),
                 h('td', null, levelName(r.levelId)),
-                h('td', null, r.mode === 'test' ? 'Test' : 'Practice'),
+                h('td', null, r.mode === 'test' ? 'Test' : r.mode === 'placement' ? 'Warm-up (placed here)' : 'Practice'),
                 h('td', null, `${r.correct}/${r.total}`),
                 h('td', null, r.mode === 'test' ? fmtTime(r.seconds) : '—'),
                 h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : ''),
@@ -314,6 +314,24 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
         h('h2', null, 'Level'),
         h('p', { class: 'note' }, `${t.name}. Passing a test unlocks the next level. ${p.name} can replay any unlocked level.`),
         h('label', { class: 'field' }, h('span', null, 'Highest unlocked level'), levelSelect),
+        h(
+          'div',
+          { class: 'button-row' },
+          h(
+            'button',
+            {
+              class: 'btn btn-small',
+              type: 'button',
+              onclick: () => {
+                data.activeId = p.id;
+                app.save();
+                app.go({ name: 'placement', then: 'parent' });
+              },
+            },
+            '🚀 Re-check level',
+          ),
+        ),
+        h('p', { class: 'note' }, `A short warm-up that finds where ${p.name} should be now. Levels already open stay open.`),
       ),
       mapCard,
       h('section', { class: 'card' }, h('h2', null, 'Recent activity'), history),
