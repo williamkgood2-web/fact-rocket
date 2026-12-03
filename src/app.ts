@@ -1,0 +1,33 @@
+import type { AnswerResult, TestOutcome } from './engine';
+import type { Fact } from './skills';
+import type { AppData, Profile } from './store';
+
+export type Screen =
+  | { name: 'welcome'; fromParent?: boolean }
+  | { name: 'profiles' }
+  | { name: 'home' }
+  | { name: 'levels' }
+  | { name: 'test'; levelId: string }
+  | {
+      name: 'results';
+      levelId: string;
+      results: AnswerResult[];
+      outcome: TestOutcome;
+      seconds: number;
+      unlockedNext: string | null;
+      newBest: boolean;
+    }
+  | { name: 'fix'; facts: Fact[]; then: Screen }
+  | { name: 'practice'; levelId: string }
+  | { name: 'gate'; then: Screen }
+  | { name: 'parent'; profileId?: string };
+
+export interface App {
+  data: AppData;
+  readonly profile: Profile;
+  save(): void;
+  go(s: Screen, opts?: { keepScroll?: boolean }): void;
+}
+
+/** A screen draws into root and may return a cleanup function (timers, key listeners). */
+export type ScreenFn<S> = (root: HTMLElement, app: App, s: S) => void | (() => void);

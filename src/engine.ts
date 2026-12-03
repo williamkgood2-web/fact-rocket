@@ -1,0 +1,166 @@
+/** Pure logic: building tests, scoring, fact stats, streaks. No DOM here, so it is easy to test. */
+import type { Fact } from './skills';
+
+export interface FactStat {
+  tries: number;
+  right: number;
+  /** Last 5 results, oldest first. */
+  recent: boolean[];
+  /** Smoothed time for correct answers, in ms. */
+  avgMs: number | null;
+}
+
+export type FactStatus = 'new' | 'missed' | 'slow' | 'fast';
+
+export interface AnswerResult {
+  fact: Fact;
+  given: number | null;
+  correct: boolean;
+  ms: number;
+}
+
+export interface TestRules {
+  questionCount: number;
+  timeSeconds: number;
+  maxMisses: number;
+}
+
+export interface TestOutcome {
+  total: number;
+  correct: number;
+  wrong: number;
+  unanswered: number;
+  needed: number;
+  passed: boolean;
+  stars: number;
+}
+
+export function shuffle<T>(arr: T[], rand = Math.random): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** Worksheet-style test: every fact in the level shows up before any repeats, and no fact comes twice in a row. */
+export function buildTest(pool: Fact[], count: number, rand = Math.random): Fact[] {
+  if (pool.length === 0) return [];
+  const out: Fact[] = [];
+  while (out.length < count) {
+    const round = shuffle(pool, rand);
+    if (out.length && round.length > 1 && round[0].key === out[out.length - 1].key) round.push(round.shift()!);
+    out.push(...round);
+  }
+  return out.slice(0, count);
+}
+
+export function factStatus(stat: FactStat | undefined, slowMs: number): FactStatus {
+  if (!stat || stat.tries === 0) return 'new';
+  if (stat.recent.slice(-3).includes(false)) return 'missed';
+  if (stat.avgMs != null && stat.avgMs > slowMs) return 'slow';
+  return 'fast';
+}
+
+export function recordAnswer(stat: FactStat | undefined, correct: boolean, ms: number | null): FactStat {
+  const s: FactStat = stat
+    ? { ...stat, recent: [...stat.recent] }
+    : { tries: 0, right: 0, recent: [], avgMs: null };
+  s.tries++;
+  if (correct) s.right++;
+  s.recent.push(correct);
+  if (s.recent.length > 5) s.recent.shift();
+  if (correct && ms != null) {
+    const capped = Math.min(ms, 20000);
+    s.avgMs = s.avgMs == null ? Math.round(capped) : Math.round(s.avgMs * 0.6 + capped * 0.4);
+  }
+  return s;
+}
+
+const WEIGHT: Record<FactStatus, number> = { missed: 6, slow: 3, new: 2, fast: 1 };
+
+/** Practice leans toward facts she misses, answers slowly, or hasn't seen yet. */
+export function pickPractice(
+  pool: Fact[],
+  stats: Record<string, FactStat>,
+  count: number,
+  slowMs: number,
+  rand = Math.random,
+): Fact[] {
+  if (pool.length === 0) return [];
+  const out: Fact[] = [];
+  const gap = Math.min(3, pool.length - 1);
+  while (out.length < count) {
+    const recent = new Set(out.slice(out.length - gap).map((f) => f.key));
+    const candidates = gap > 0 ? pool.filter((f) => !recent.has(f.key)) : pool;
+    const weights = candidates.map((f) => WEIGHT[factStatus(stats[f.key], slowMs)]);
+    let r = rand() * weights.reduce((x, y) => x + y, 0);
+    let pick = candidates[candidates.length - 1];
+    for (let i = 0; i < candidates.length; i++) {
+      r -= weights[i];
+      if (r < 0) {
+        pick = candidates[i];
+        break;
+      }
+    }
+    out.push(pick);
+  }
+  return out;
+}
+
+/** Unanswered problems (time ran out) count as misses, like on a paper sheet. */
+export function scoreTest(results: { correct: boolean }[], rules: TestRules): TestOutcome {
+  const total = rules.questionCount;
+  const correct = results.filter((r) => r.correct).length;
+  const wrong = results.length - correct;
+  const unanswered = Math.max(0, total - results.length);
+  const needed = Math.max(0, total - rules.maxMisses);
+  const passed = correct >= needed;
+  const stars = passed ? (correct === total ? 3 : 2) : correct >= total / 2 ? 1 : 0;
+  return { total, correct, wrong, unanswered, needed, passed, stars };
+}
+
+/**
+ * Which dots to cross out in a ten-frame picture of whole − part (first frame = dots 0–9).
+ * Follows the strategies first graders are taught:
+ * - within 10, or few enough to take from the ones: cross out from the end (13 − 2 leaves 11)
+ * - taking 10: cross out the whole full ten (14 − 10 leaves the 4)
+ * - otherwise "take from ten": cross out of the full ten, keep the ones (14 − 6 → 4 + 4)
+ */
+export function takeAwayDots(whole: number, part: number): boolean[] {
+  const out = Array.from({ length: whole }, () => false);
+  const cross = (from: number, to: number) => {
+    for (let i = Math.max(0, from); i < Math.min(whole, to); i++) out[i] = true;
+  };
+  const ones = whole - 10;
+  if (whole <= 10 || part <= ones) cross(whole - part, whole);
+  else if (part >= 10) {
+    cross(0, 10);
+    cross(whole - (part - 10), whole);
+  } else cross(10 - part, 10);
+  return out;
+}
+
+export interface Streak {
+  count: number;
+  lastDay: string | null;
+}
+
+export function dayKey(d = new Date()): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function shiftDay(key: string, delta: number): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return dayKey(new Date(y, m - 1, d + delta));
+}
+
+export function bumpStreak(s: Streak, today: string): Streak {
+  if (s.lastDay === today) return s;
+  return { count: s.lastDay === shiftDay(today, -1) ? s.count + 1 : 1, lastDay: today };
+}
+
+export function currentStreak(s: Streak, today: string): number {
+  return s.lastDay === today || s.lastDay === shiftDay(today, -1) ? s.count : 0;
+}

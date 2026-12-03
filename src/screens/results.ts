@@ -1,0 +1,96 @@
+import type { App, Screen, ScreenFn } from '../app';
+import { confetti, fmtTime, h, starsView } from '../dom';
+import { factText, type Fact } from '../skills';
+import { levelById } from '../store';
+
+type ResultsScreen = Extract<Screen, { name: 'results' }>;
+
+export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
+  const p = app.profile;
+  const { index } = levelById(p, s.levelId);
+  const o = s.outcome;
+  const wrong = s.results.filter((r) => !r.correct);
+  const next = s.unlockedNext ? levelById(p, s.unlockedNext) : null;
+
+  const perfect = o.correct === o.total;
+  const title = o.passed ? (perfect ? 'Perfect score!' : `You passed level ${index + 1}!`) : 'Good try!';
+  const line = o.passed
+    ? `${o.correct} of ${o.total} right in ${fmtTime(s.seconds)}`
+    : `${o.correct} of ${o.total} right. You need ${o.needed} to pass.`;
+
+  const uniqueWrong: Fact[] = [];
+  for (const r of wrong) if (!uniqueWrong.some((f) => f.key === r.fact.key)) uniqueWrong.push(r.fact);
+
+  root.append(
+    h(
+      'div',
+      { class: 'screen narrow' },
+      h(
+        'section',
+        { class: 'card results' },
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, o.passed ? '🏆' : '💪'),
+        h('h1', null, title),
+        h('p', { class: 'results-line' }, line),
+        o.unanswered ? h('p', { class: 'muted' }, `${o.unanswered} left when time ran out.`) : null,
+        s.newBest ? h('p', { class: 'badge good' }, '⚡ New best time!') : null,
+        starsView(o.stars, 3, 'huge'),
+        next
+          ? h('p', { class: 'badge unlock' }, `🔓 Unlocked level ${next.index + 1}: ${next.level.name}`)
+          : null,
+        wrong.length
+          ? h(
+              'div',
+              { class: 'missed' },
+              h('h2', null, "Let's fix these"),
+              h(
+                'ul',
+                null,
+                wrong.map((r) =>
+                  h(
+                    'li',
+                    null,
+                    `${factText(r.fact)} = `,
+                    h('s', { class: 'bad-text' }, String(r.given ?? '')),
+                    ' ',
+                    h('b', { class: 'good-text' }, String(r.fact.answer)),
+                  ),
+                ),
+              ),
+            )
+          : null,
+      ),
+      h(
+        'div',
+        { class: 'stack' },
+        uniqueWrong.length
+          ? h(
+              'button',
+              {
+                class: 'btn btn-primary btn-big',
+                type: 'button',
+                onclick: () => app.go({ name: 'fix', facts: uniqueWrong, then: { name: 'home' } }),
+              },
+              '🛠️ Fix my mistakes',
+            )
+          : null,
+        next
+          ? h(
+              'button',
+              {
+                class: `btn ${uniqueWrong.length ? '' : 'btn-primary btn-big'}`,
+                type: 'button',
+                onclick: () => app.go({ name: 'home' }),
+              },
+              '🚀 On to the next level',
+            )
+          : h(
+              'button',
+              { class: 'btn', type: 'button', onclick: () => app.go({ name: 'test', levelId: s.levelId }) },
+              '🔁 Try again',
+            ),
+        h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '🏠 Home'),
+      ),
+    ),
+  );
+  if (o.passed) confetti(root);
+};

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#5B3FD9"/>
+  <circle cx="110" cy="120" r="10" fill="#fff" opacity="0.8"/>
+  <circle cx="400" cy="420" r="8" fill="#fff" opacity="0.7"/>
+  <circle cx="420" cy="150" r="6" fill="#fff" opacity="0.6"/>
+  <circle cx="90" cy="380" r="7" fill="#fff" opacity="0.6"/>
+  <g transform="rotate(45 256 256)">
+    <path d="M226 330 L286 330 Q 256 440 226 330 Z" fill="#FFC53D"/>
+    <path d="M238 330 L274 330 Q 256 395 238 330 Z" fill="#FF8A3D"/>
+    <path d="M196 250 L150 330 L206 318 Z" fill="#FF8A3D"/>
+    <path d="M316 250 L362 330 L306 318 Z" fill="#FF8A3D"/>
+    <path d="M256 82 C 318 130 330 220 316 330 L196 330 C 182 220 194 130 256 82 Z" fill="#fff"/>
+    <circle cx="256" cy="200" r="34" fill="#5B3FD9"/>
+    <circle cx="256" cy="200" r="22" fill="#BFD7FF"/>
+    <rect x="236" y="268" width="40" height="40" rx="8" fill="#FF8A3D"/>
+    <path d="M256 276 V300 M244 288 H268" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
+  </g>
+</svg>

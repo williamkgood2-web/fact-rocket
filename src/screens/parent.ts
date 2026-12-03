@@ -1,0 +1,338 @@
+import type { ScreenFn } from '../app';
+import { fmtTime, h } from '../dom';
+import { currentStreak, dayKey, factStatus, type FactStatus } from '../engine';
+import { factText, makeFact, type Fact } from '../skills';
+import { parseData, trackOf, unlockedIndex, type AppData, type Profile } from '../store';
+import { setSoundEnabled } from '../sound';
+
+const STATUS_LABEL: Record<FactStatus, string> = {
+  fast: 'Knows it fast',
+  slow: 'Slow',
+  missed: 'Missed recently',
+  new: 'Not seen yet',
+};
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+const TIME_OPTIONS =[30, 45, 60, 90, 120, 150, 180, 240, 300, 600];
+
+export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => {
+  const data = app.data;
+  const p: Profile = data.profiles.find((x) => x.id === s.profileId) ?? app.profile;
+  const reload = () => app.go({ name: 'parent', profileId: p.id }, { keepScroll: true });
+  const st = p.settings;
+  const slowMs = () => st.slowSeconds * 1000;
+  const save = () => {
+    app.save();
+    summary.textContent = passRule();
+  };
+  const passRule = () =>
+    `To pass: ${Math.max(0, st.questionCount - st.maxMisses)} of ${st.questionCount} right within ${fmtTime(st.timeSeconds)}. Problems left when time runs out count as mistakes.`;
+
+  // ---------- players ----------
+  const players = h(
+    'div',
+    { class: 'chips' },
+    data.profiles.map((x) =>
+      h(
+        'button',
+        {
+          class: `chip ${x.id === p.id ? 'on' : ''}`,
+          type: 'button',
+          onclick: () => app.go({ name: 'parent', profileId: x.id }, { keepScroll: true }),
+        },
+        `${x.avatar} ${x.name}`,
+      ),
+    ),
+    h('button', { class: 'chip add', type: 'button', onclick: () => app.go({ name: 'welcome', fromParent: true }) }, '+ Add player'),
+  );
+
+  // ---------- test rules ----------
+  const numberField = (label: string, value: number, min: number, max: number, set: (v: number) => void) => {
+    const input = h('input', {
+      class: 'input',
+      type: 'number',
+      inputmode: 'numeric',
+      min: String(min),
+      max: String(max),
+      value: String(value),
+      onchange: () => {
+        const v = Math.round(Math.min(max, Math.max(min, Number(input.value) || min)));
+        input.value = String(v);
+        set(v);
+        save();
+      },
+    }) as HTMLInputElement;
+    return h('label', { class: 'field' }, h('span', null, label), input);
+  };
+
+  const timeSelect = h(
+    'select',
+    {
+      class: 'input',
+      onchange: (e: Event) => {
+        st.timeSeconds = Number((e.target as HTMLSelectElement).value);
+        save();
+      },
+    },
+    [...new Set([...TIME_OPTIONS, st.timeSeconds])]
+      .sort((x, y) => x - y)
+      .map((t) => h('option', { value: String(t), selected: t === st.timeSeconds }, fmtTime(t))),
+  );
+
+  const slowSelect = h(
+    'select',
+    {
+      class: 'input',
+      onchange: (e: Event) => {
+        st.slowSeconds = Number((e.target as HTMLSelectElement).value);
+        save();
+        reload();
+      },
+    },
+    [2, 3, 4, 5, 6].map((n) => h('option', { value: String(n), selected: n === st.slowSeconds }, `${n} seconds`)),
+  );
+
+  const soundBox = h('input', {
+    type: 'checkbox',
+    checked: st.sound,
+    onchange: (e: Event) => {
+      st.sound = (e.target as HTMLInputElement).checked;
+      setSoundEnabled(st.sound);
+      save();
+    },
+  });
+
+  const summary = h('p', { class: 'note' }, passRule());
+
+  // ---------- level ----------
+  const t = trackOf(p);
+  const levelSelect = h(
+    'select',
+    {
+      class: 'input',
+      onchange: (e: Event) => {
+        const i = Number((e.target as HTMLSelectElement).value);
+        p.unlocked[t.id] = i;
+        p.selectedLevelId = t.levels[i].id;
+        app.save();
+        reload();
+      },
+    },
+    t.levels.map((l, i) =>
+      h('option', { value: String(i), selected: i === unlockedIndex(p) }, `${i + 1}. ${l.name} (${l.group})`),
+    ),
+  );
+
+  // ---------- fact map ----------
+  const info = h('p', { class: 'note fact-info', 'aria-live': 'polite' }, 'Tap a square to see details.');
+  const describe = (f: Fact) => {
+    const stat = p.facts[f.key];
+    const status = STATUS_LABEL[factStatus(stat, slowMs())];
+    if (!stat) return `${factText(f)} = ${f.answer} · ${status}`;
+    const avg = stat.avgMs != null ? ` · about ${(stat.avgMs / 1000).toFixed(1)}s` : '';
+    return `${factText(f)} = ${f.answer} · ${stat.right} of ${stat.tries} right${avg} · ${status}`;
+  };
+  const counts: Record<FactStatus, number> = { fast: 0, slow: 0, missed: 0, new: 0 };
+  const cell = (f: Fact | null) => {
+    if (!f) return h('span', { class: 'fcell blank' });
+    const status = factStatus(p.facts[f.key], slowMs());
+    counts[status]++;
+    return h('button', {
+      class: `fcell s-${status}`,
+      type: 'button',
+      'aria-label': describe(f),
+      title: describe(f),
+      onclick: () => (info.textContent = describe(f)),
+    });
+  };
+  const grid = (rows: number[], cols: number[], corner: string, make: (r: number, c: number) => Fact | null) =>
+    h(
+      'div',
+      { class: 'fgrid', style: `grid-template-columns: 2.2em repeat(${cols.length}, minmax(0, 1fr))` },
+      h('span', { class: 'fhead corner' }, corner),
+      cols.map((c) => h('span', { class: 'fhead' }, String(c))),
+      rows.map((r) => [h('span', { class: 'fhead' }, String(r)), cols.map((c) => cell(make(r, c)))]),
+    );
+  const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  const addGrid = grid(range(0, 10), range(0, 10), '+', (a, b) => makeFact(a, '+', b));
+  const subGrid = grid(range(0, 20), range(0, 10), '−', (whole, part) =>
+    part <= whole && whole - part <= 10 ? makeFact(whole, '-', part) : null,
+  );
+
+  // ---------- history ----------
+  const recent = [...p.history].reverse().slice(0, 20);
+  const levelName = (id: string) => {
+    const i = t.levels.findIndex((l) => l.id === id);
+    return i >= 0 ? `${i + 1}. ${t.levels[i].name}` : id;
+  };
+  const history = recent.length
+    ? h(
+        'div',
+        { class: 'table-wrap' },
+        h(
+          'table',
+          { class: 'table' },
+          h('thead', null, h('tr', null, ['Date', 'Level', 'Type', 'Score', 'Time', ''].map((c) => h('th', null, c)))),
+          h(
+            'tbody',
+            null,
+            recent.map((r) =>
+              h(
+                'tr',
+                null,
+                h('td', null, new Date(r.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })),
+                h('td', null, levelName(r.levelId)),
+                h('td', null, r.mode === 'test' ? 'Test' : 'Practice'),
+                h('td', null, `${r.correct}/${r.total}`),
+                h('td', null, r.mode === 'test' ? fmtTime(r.seconds) : '—'),
+                h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : ''),
+              ),
+            ),
+          ),
+        ),
+      )
+    : h('p', { class: 'note' }, 'No tests or practice yet.');
+
+  // ---------- data ----------
+  const exportData = () => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `fact-rocket-backup-${dayKey()}.json` }) as HTMLAnchorElement;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const fileInput = h('input', {
+    type: 'file',
+    accept: 'application/json,.json',
+    hidden: true,
+    onchange: async (e: Event) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (!file) return;
+      let next: AppData;
+      try {
+        next = parseData(await file.text());
+      } catch {
+        alert('That file isn’t a Fact Rocket backup.');
+        return;
+      }
+      if (!confirm(`Replace everything on this device with the backup (${next.profiles.length} player${next.profiles.length === 1 ? '' : 's'})?`)) return;
+      app.data = next;
+      app.save();
+      app.go({ name: 'parent' });
+    },
+  }) as HTMLInputElement;
+
+  const rename = () => {
+    const n = prompt('New name', p.name)?.trim();
+    if (!n) return;
+    p.name = n.slice(0, 20);
+    app.save();
+    reload();
+  };
+  const remove = () => {
+    if (!confirm(`Delete ${p.name} and all of their progress? This can’t be undone.`)) return;
+    data.profiles = data.profiles.filter((x) => x.id !== p.id);
+    data.activeId = data.profiles[0]?.id ?? null;
+    app.save();
+    app.go(data.profiles.length ? { name: 'parent' } : { name: 'welcome' });
+  };
+  const resetProgress = () => {
+    if (!confirm(`Clear ${p.name}'s stars, history and fact map? Settings stay. This can’t be undone.`)) return;
+    Object.assign(p, { stars: {}, bestSeconds: {}, facts: {}, history: [], streak: { count: 0, lastDay: null } });
+    app.save();
+    reload();
+  };
+
+  const done = () => {
+    if (!data.profiles.some((x) => x.id === data.activeId)) data.activeId = p.id;
+    app.save();
+    app.go(data.profiles.length > 1 ? { name: 'profiles' } : { name: 'home' });
+  };
+
+  const tested = p.history.filter((r) => r.mode === 'test');
+  const passed = tested.filter((r) => r.passed).length;
+
+  // Build the grids first so the counts are filled in.
+  const mapCard = h(
+    'section',
+    { class: 'card' },
+    h('h2', null, 'Fact map'),
+    h('p', { class: 'note' }, `Green facts are answered right in under ${st.slowSeconds} seconds.`),
+    h('h3', null, 'Addition'),
+    addGrid,
+    h('h3', null, 'Subtraction'),
+    h('p', { class: 'note' }, 'Rows are the starting number, columns are the number taken away.'),
+    subGrid,
+    info,
+  );
+  const legend = h(
+    'div',
+    { class: 'legend' },
+    (['fast', 'slow', 'missed', 'new'] as FactStatus[]).map((k) =>
+      h('span', null, h('span', { class: `swatch s-${k}` }), `${STATUS_LABEL[k]} ${counts[k]}`),
+    ),
+  );
+  mapCard.insertBefore(legend, mapCard.children[2]);
+
+  root.append(
+    h(
+      'div',
+      { class: 'screen parent' },
+      h(
+        'header',
+        { class: 'page-top' },
+        h('h1', null, 'Grown-ups'),
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: done }, 'Done'),
+      ),
+      players,
+      h(
+        'div',
+        { class: 'stat-row' },
+        h('div', { class: 'stat' }, h('span', null, 'Level'), h('b', null, `${unlockedIndex(p) + 1} of ${t.levels.length}`)),
+        h('div', { class: 'stat' }, h('span', null, 'Tests passed'), h('b', null, `${passed} of ${tested.length}`)),
+        h('div', { class: 'stat' }, h('span', null, 'Streak'), h('b', null, plural(currentStreak(p.streak, dayKey()), 'day'))),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('h2', null, 'Timed test rules'),
+        h('p', { class: 'note' }, 'Match these to the sheets from school.'),
+        h(
+          'div',
+          { class: 'form-grid' },
+          numberField('Problems', st.questionCount, 5, 100, (v) => (st.questionCount = v)),
+          h('label', { class: 'field' }, h('span', null, 'Time limit'), timeSelect),
+          numberField('Mistakes allowed', st.maxMisses, 0, 50, (v) => (st.maxMisses = v)),
+          h('label', { class: 'field' }, h('span', null, 'Counts as slow after'), slowSelect),
+        ),
+        summary,
+        h('label', { class: 'check' }, soundBox, h('span', null, 'Sound effects')),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('h2', null, 'Level'),
+        h('p', { class: 'note' }, `${t.name}. Passing a test unlocks the next level. ${p.name} can replay any unlocked level.`),
+        h('label', { class: 'field' }, h('span', null, 'Highest unlocked level'), levelSelect),
+      ),
+      mapCard,
+      h('section', { class: 'card' }, h('h2', null, 'Recent activity'), history),
+      h(
+        'section',
+        { class: 'card' },
+        h('h2', null, 'Player and data'),
+        h('p', { class: 'note' }, 'Progress is saved in this browser only. Use a backup to move it to another device.'),
+        h(
+          'div',
+          { class: 'button-row' },
+          h('button', { class: 'btn btn-small', type: 'button', onclick: rename }, 'Rename'),
+          h('button', { class: 'btn btn-small', type: 'button', onclick: exportData }, 'Download backup'),
+          h('button', { class: 'btn btn-small', type: 'button', onclick: () => fileInput.click() }, 'Restore backup'),
+          h('button', { class: 'btn btn-small', type: 'button', onclick: resetProgress }, 'Clear progress'),
+          h('button', { class: 'btn btn-small btn-danger', type: 'button', onclick: remove }, `Delete ${p.name}`),
+        ),
+        fileInput,
+      ),
+    ),
+  );
+};

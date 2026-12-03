@@ -1,0 +1,189 @@
+/** Saved data: players, settings and progress, kept in this browser's localStorage. */
+import { bumpStreak, recordAnswer, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
+import { TRACKS, getTrack, type Level, type Track } from './skills';
+
+export interface Settings {
+  questionCount: number;
+  timeSeconds: number;
+  maxMisses: number;
+  slowSeconds: number;
+  sound: boolean;
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  questionCount: 30,
+  timeSeconds: 120,
+  maxMisses: 2,
+  slowSeconds: 3,
+  sound: true,
+};
+
+export interface TestRecord {
+  at: string;
+  levelId: string;
+  mode: 'test' | 'practice';
+  total: number;
+  correct: number;
+  seconds: number;
+  passed: boolean;
+}
+
+export interface Profile {
+  id: string;
+  name: string;
+  avatar: string;
+  settings: Settings;
+  trackId: string;
+  /** Highest unlocked level index, per track. */
+  unlocked: Record<string, number>;
+  selectedLevelId: string | null;
+  stars: Record<string, number>;
+  bestSeconds: Record<string, number>;
+  facts: Record<string, FactStat>;
+  history: TestRecord[];
+  streak: Streak;
+}
+
+export interface AppData {
+  version: 1;
+  profiles: Profile[];
+  activeId: string | null;
+}
+
+export const AVATARS = ['🦊', '🐼', '🐯', '🦄', '🐸', '🐙', '🐶', '🐱', '🦁', '🐰', '🐨', '🦖'];
+
+const KEY = 'fact-rocket:v1';
+const HISTORY_LIMIT = 500;
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+export function newProfile(name: string, avatar: string, startIndex = 0): Profile {
+  const trackId = TRACKS[0].id;
+  return normalizeProfile({ id: uid(), name, avatar, trackId, unlocked: { [trackId]: startIndex } });
+}
+
+/** Fills in anything missing so older saves keep working as the app grows. */
+export function normalizeProfile(p: Partial<Profile>): Profile {
+  const trackId = p.trackId && TRACKS.some((t) => t.id === p.trackId) ? p.trackId : TRACKS[0].id;
+  return {
+    id: p.id ?? uid(),
+    name: p.name ?? 'Player',
+    avatar: p.avatar ?? AVATARS[0],
+    settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
+    trackId,
+    unlocked: p.unlocked ?? { [trackId]: 0 },
+    selectedLevelId: p.selectedLevelId ?? null,
+    stars: p.stars ?? {},
+    bestSeconds: p.bestSeconds ?? {},
+    facts: p.facts ?? {},
+    history: p.history ?? [],
+    streak: p.streak ?? { count: 0, lastDay: null },
+  };
+}
+
+export function parseData(text: string): AppData {
+  const raw = JSON.parse(text) as Partial<AppData>;
+  if (!raw || !Array.isArray(raw.profiles)) throw new Error('Not a Fact Rocket backup');
+  const profiles = raw.profiles.map((p) => normalizeProfile(p));
+  const activeId = profiles.some((p) => p.id === raw.activeId) ? raw.activeId! : (profiles[0]?.id ?? null);
+  return { version: 1, profiles, activeId };
+}
+
+export function loadData(): AppData {
+  try {
+    const text = localStorage.getItem(KEY);
+    if (text) return parseData(text);
+  } catch {
+    /* fall through to a fresh start */
+  }
+  return { version: 1, profiles: [], activeId: null };
+}
+
+export function saveData(d: AppData): void {
+  localStorage.setItem(KEY, JSON.stringify(d));
+}
+
+// ---------- progress helpers ----------
+
+export function trackOf(p: Profile): Track {
+  return getTrack(p.trackId);
+}
+
+export function unlockedIndex(p: Profile): number {
+  const t = trackOf(p);
+  return Math.max(0, Math.min(p.unlocked[t.id] ?? 0, t.levels.length - 1));
+}
+
+/** The level shown on the home screen: the one she picked, or her newest unlocked level. */
+export function activeLevel(p: Profile): { level: Level; index: number } {
+  const t = trackOf(p);
+  const picked = p.selectedLevelId ? t.levels.findIndex((l) => l.id === p.selectedLevelId) : -1;
+  const index = picked >= 0 && picked <= unlockedIndex(p) ? picked : unlockedIndex(p);
+  return { level: t.levels[index], index };
+}
+
+export function levelById(p: Profile, id: string): { level: Level; index: number } {
+  const t = trackOf(p);
+  const index = Math.max(0, t.levels.findIndex((l) => l.id === id));
+  return { level: t.levels[index], index };
+}
+
+function addHistory(p: Profile, r: TestRecord) {
+  p.history.push(r);
+  if (p.history.length > HISTORY_LIMIT) p.history.splice(0, p.history.length - HISTORY_LIMIT);
+}
+
+export function applyTestResult(
+  p: Profile,
+  level: Level,
+  index: number,
+  results: AnswerResult[],
+  outcome: TestOutcome,
+  seconds: number,
+  today: string,
+): { unlockedNext: Level | null; newBest: boolean } {
+  for (const r of results) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.ms);
+  addHistory(p, {
+    at: new Date().toISOString(),
+    levelId: level.id,
+    mode: 'test',
+    total: outcome.total,
+    correct: outcome.correct,
+    seconds,
+    passed: outcome.passed,
+  });
+  p.stars[level.id] = Math.max(p.stars[level.id] ?? 0, outcome.stars);
+  p.streak = bumpStreak(p.streak, today);
+
+  let newBest = false;
+  if (outcome.passed) {
+    const best = p.bestSeconds[level.id];
+    if (best == null || seconds < best) {
+      newBest = best != null;
+      p.bestSeconds[level.id] = seconds;
+    }
+  }
+
+  let unlockedNext: Level | null = null;
+  const t = trackOf(p);
+  if (outcome.passed && index === unlockedIndex(p) && index < t.levels.length - 1) {
+    p.unlocked[t.id] = index + 1;
+    unlockedNext = t.levels[index + 1];
+    p.selectedLevelId = unlockedNext.id;
+  }
+  return { unlockedNext, newBest };
+}
+
+export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult[], today: string): void {
+  for (const r of firstTries) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+  addHistory(p, {
+    at: new Date().toISOString(),
+    levelId: level.id,
+    mode: 'practice',
+    total: firstTries.length,
+    correct: firstTries.filter((r) => r.correct).length,
+    seconds: 0,
+    passed: true,
+  });
+  p.streak = bumpStreak(p.streak, today);
+}
