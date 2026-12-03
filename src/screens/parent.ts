@@ -1,8 +1,8 @@
 import type { ScreenFn } from '../app';
 import { fmtTime, h } from '../dom';
-import { currentStreak, dayKey, factStatus, type FactStatus } from '../engine';
-import { factText, makeFact, type Fact } from '../skills';
-import { parseData, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
+import { currentStreak, dayKey, factStatus, weakFacts, type FactStatus } from '../engine';
+import { factSolved, makeFact, TRACKS, getTrack, type Fact } from '../skills';
+import { openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
 import { canSpeak, speak } from '../speech';
 
@@ -142,14 +142,50 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     ),
   );
 
+  const trackChecks = TRACKS.map((x) =>
+    h(
+      'label',
+      { class: 'check' },
+      h('input', {
+        type: 'checkbox',
+        checked: p.tracks.includes(x.id),
+        onchange: (e: Event) => {
+          if ((e.target as HTMLInputElement).checked) {
+            if (!p.tracks.includes(x.id)) p.tracks.push(x.id);
+          } else {
+            const rest = p.tracks.filter((id) => id !== x.id);
+            if (!rest.length) return reload(); // keep at least one
+            p.tracks = rest;
+            if (p.trackId === x.id) switchTrack(p, rest[0]);
+          }
+          app.save();
+          reload();
+        },
+      }),
+      h('span', null, x.name),
+    ),
+  );
+  const trackSelect = h(
+    'select',
+    {
+      class: 'input',
+      onchange: (e: Event) => {
+        switchTrack(p, (e.target as HTMLSelectElement).value);
+        app.save();
+        reload();
+      },
+    },
+    p.tracks.map((id) => h('option', { value: id, selected: id === p.trackId }, getTrack(id).name)),
+  );
+
   // ---------- fact map ----------
   const info = h('p', { class: 'note fact-info', 'aria-live': 'polite' }, 'Tap a square to see details.');
   const describe = (f: Fact) => {
     const stat = p.facts[f.key];
     const status = STATUS_LABEL[factStatus(stat, slowMs())];
-    if (!stat) return `${factText(f)} = ${f.answer} · ${status}`;
+    if (!stat) return `${factSolved(f)} · ${status}`;
     const avg = stat.avgMs != null ? ` · about ${(stat.avgMs / 1000).toFixed(1)}s` : '';
-    return `${factText(f)} = ${f.answer} · ${stat.right} of ${stat.tries} right${avg} · ${status}`;
+    return `${factSolved(f)} · ${stat.right} of ${stat.tries} right${avg} · ${status}`;
   };
   const counts: Record<FactStatus, number> = { fast: 0, slow: 0, missed: 0, new: 0 };
   const cell = (f: Fact | null) => {
@@ -173,16 +209,37 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       rows.map((r) => [h('span', { class: 'fhead' }, String(r)), cols.map((c) => cell(make(r, c)))]),
     );
   const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
-  const addGrid = grid(range(0, 10), range(0, 10), '+', (a, b) => makeFact(a, '+', b));
-  const subGrid = grid(range(0, 20), range(0, 10), '−', (whole, part) =>
-    part <= whole && whole - part <= 10 ? makeFact(whole, '-', part) : null,
+  const on = (id: string) => p.tracks.includes(id);
+  const addGrid = on('within-20') ? grid(range(0, 10), range(0, 10), '+', (a, b) => makeFact(a, '+', b)) : null;
+  const subGrid = on('within-20')
+    ? grid(range(0, 20), range(0, 10), '−', (whole, part) => (part <= whole && whole - part <= 10 ? makeFact(whole, '-', part) : null))
+    : null;
+  const timesGrid = on('times') ? grid(range(0, 10), range(0, 10), '×', (a, b) => makeFact(a, '×', b)) : null;
+  // Bigger skill sets have too many facts for a grid: list the ones that need work instead.
+  const weak = weakFacts(openFacts(p), p.facts, slowMs());
+  const needsWork = h(
+    'div',
+    { class: 'chips' },
+    weak.length
+      ? weak.slice(0, 30).map((f) => {
+          const status = factStatus(p.facts[f.key], slowMs());
+          return h(
+            'button',
+            { class: `chip fact-chip s-${status}`, type: 'button', onclick: () => (info.textContent = describe(f)) },
+            factSolved(f),
+          );
+        })
+      : h('p', { class: 'note' }, 'Nothing right now. Missed and slow facts show up here.'),
   );
 
   // ---------- history ----------
   const recent = [...p.history].reverse().slice(0, 20);
   const levelName = (id: string) => {
-    const i = t.levels.findIndex((l) => l.id === id);
-    return i >= 0 ? `${i + 1}. ${t.levels[i].name}` : id;
+    for (const x of TRACKS) {
+      const i = x.levels.findIndex((l) => l.id === id);
+      if (i >= 0) return `${i + 1}. ${x.levels[i].name}`;
+    }
+    return id;
   };
   const history = recent.length
     ? h(
@@ -276,11 +333,13 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     { class: 'card' },
     h('h2', null, 'Fact map'),
     h('p', { class: 'note' }, `Green facts are answered right in under ${st.slowSeconds} seconds.`),
-    h('h3', null, 'Addition'),
-    addGrid,
-    h('h3', null, 'Subtraction'),
-    h('p', { class: 'note' }, 'Rows are the starting number, columns are the number taken away.'),
-    subGrid,
+    h('h3', null, 'Needs work'),
+    needsWork,
+    addGrid ? [h('h3', null, 'Addition'), addGrid] : null,
+    subGrid
+      ? [h('h3', null, 'Subtraction'), h('p', { class: 'note' }, 'Rows are the starting number, columns are the number taken away.'), subGrid]
+      : null,
+    timesGrid ? [h('h3', null, 'Times tables'), timesGrid] : null,
     info,
   );
   const legend = h(
@@ -306,7 +365,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       h(
         'div',
         { class: 'stat-row' },
-        h('div', { class: 'stat' }, h('span', null, 'Level'), h('b', null, `${unlockedIndex(p) + 1} of ${t.levels.length}`)),
+        h('div', { class: 'stat' }, h('span', null, `Level · ${t.short}`), h('b', null, `${unlockedIndex(p) + 1} of ${t.levels.length}`)),
         h('div', { class: 'stat' }, h('span', null, 'Tests passed'), h('b', null, `${passed} of ${tested.length}`)),
         h('div', { class: 'stat' }, h('span', null, 'Streak'), h('b', null, plural(currentStreak(p.streak, dayKey()), 'day'))),
       ),
@@ -332,9 +391,12 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       h(
         'section',
         { class: 'card' },
-        h('h2', null, 'Level'),
-        h('p', { class: 'note' }, `${t.name}. Passing a test unlocks the next level. ${p.name} can replay any unlocked level.`),
-        h('label', { class: 'field' }, h('span', null, 'Highest unlocked level'), levelSelect),
+        h('h2', null, 'Skills and level'),
+        h('p', { class: 'note' }, `Skill sets ${p.name} can choose from on the Levels screen:`),
+        h('div', { class: 'track-checks' }, trackChecks),
+        h('label', { class: 'field' }, h('span', null, 'Working on'), trackSelect),
+        h('p', { class: 'note' }, `Passing a test unlocks the next level. ${p.name} can replay any unlocked level.`),
+        h('label', { class: 'field' }, h('span', null, `Highest unlocked level in ${t.short}`), levelSelect),
         h(
           'div',
           { class: 'button-row' },
@@ -352,7 +414,18 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
             '🚀 Re-check level',
           ),
         ),
-        h('p', { class: 'note' }, `A short warm-up that finds where ${p.name} should be now. Levels already open stay open.`),
+        h('p', { class: 'note' }, `A short warm-up that finds where ${p.name} should be now in ${t.short}. Levels already open stay open.`),
+      ),
+      h(
+        'section',
+        { class: 'card' },
+        h('h2', null, 'Printable worksheet'),
+        h('p', { class: 'note' }, `A paper sheet like the ones from school, made from the facts ${p.name} finds tricky. Comes with an answer key.`),
+        h(
+          'div',
+          { class: 'button-row' },
+          h('button', { class: 'btn btn-small', type: 'button', onclick: () => app.go({ name: 'worksheet', profileId: p.id }) }, '🖨️ Make a worksheet'),
+        ),
       ),
       mapCard,
       h('section', { class: 'card' }, h('h2', null, 'Recent activity'), history),

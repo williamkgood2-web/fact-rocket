@@ -1403,3 +1403,286 @@ select:focus-visible {
   align-self: center;
   flex: none;
 }
+
+/* ---------- phase 3: longer problems ---------- */
+
+.problem .after {
+  white-space: nowrap;
+}
+
+.problem.xlong {
+  font-size: clamp(30px, min(8.5vw, 8.5dvh), 84px);
+}
+
+/* ---------- base-ten blocks and times arrays ---------- */
+
+.blocks-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.rods {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.rod {
+  display: grid;
+  grid-template-rows: repeat(10, 1fr);
+  gap: 1px;
+  width: clamp(12px, 3vw, 18px);
+  height: clamp(110px, 16dvh, 160px);
+  padding: 1px;
+  border-radius: 3px;
+  position: relative;
+}
+
+.rod > span {
+  border-radius: 1px;
+}
+
+.rod.a > span,
+.cube.a {
+  background: var(--primary);
+}
+
+.rod.b > span,
+.cube.b {
+  background: var(--accent);
+}
+
+.cubes {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 3px;
+  align-content: end;
+}
+
+.cube {
+  width: clamp(12px, 3vw, 18px);
+  aspect-ratio: 1;
+  border-radius: 2px;
+  position: relative;
+}
+
+.rod.gone,
+.cube.gone {
+  opacity: 0.35;
+}
+
+.rod.gone::after,
+.cube.gone::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--bad) calc(50% - 1.5px), var(--bad) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+}
+
+.hint-visual.blocks .hint-caption {
+  max-width: 34ch;
+}
+
+.array {
+  display: inline-grid;
+  gap: 4px;
+  justify-content: center;
+}
+
+.array .dot {
+  width: clamp(10px, 2.6vw, 18px);
+}
+
+/* ---------- skill tabs and needs-work chips ---------- */
+
+.track-tabs {
+  margin-bottom: 6px;
+}
+
+.track-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fact-chip.s-missed {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+
+.fact-chip.s-slow {
+  background: var(--warn-bg);
+  color: #8a5300;
+}
+
+/* ---------- printable worksheet ---------- */
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.sheet {
+  background: #fff;
+  color: #000;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.12);
+  padding: 22px 24px;
+}
+
+.sheet-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px 24px;
+  border-bottom: 2px solid #000;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.sheet-title {
+  display: block;
+  font-size: 20px;
+}
+
+.sheet-sub {
+  font-size: 14px;
+}
+
+.sheet-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.sheet-fields i {
+  display: inline-block;
+  width: 120px;
+  border-bottom: 1.5px solid #000;
+}
+
+.sheet-fields i.short {
+  width: 48px;
+}
+
+.sheet-grid {
+  list-style: none;
+  counter-reset: q;
+  display: grid;
+  gap: 14px 18px;
+  padding: 0;
+  margin: 0;
+}
+
+.sheet-grid.across {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.sheet-grid.stacked {
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 22px 18px;
+}
+
+.sheet-grid li {
+  counter-increment: q;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  break-inside: avoid;
+}
+
+.sheet-grid li::before {
+  content: counter(q) '.';
+  font-size: 11px;
+  font-weight: 600;
+  color: #555;
+  min-width: 1.8em;
+  padding-top: 0.45em;
+}
+
+.hprob {
+  white-space: nowrap;
+}
+
+.hprob .blank {
+  display: inline-block;
+  min-width: 2.4em;
+  border-bottom: 1.5px solid #000;
+  text-align: center;
+}
+
+.blank.filled {
+  color: #1a7f45;
+}
+
+.vprob {
+  display: inline-grid;
+  justify-items: end;
+  min-width: 3.4em;
+  line-height: 1.25;
+}
+
+.vline {
+  border-bottom: 2px solid #000;
+  width: 100%;
+  text-align: right;
+}
+
+.vans {
+  min-height: 1.3em;
+  color: #1a7f45;
+}
+
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print,
+  .confetti {
+    display: none !important;
+  }
+  .screen.worksheet {
+    padding: 0;
+    max-width: none;
+  }
+  .sheets {
+    margin: 0;
+    gap: 0;
+  }
+  .sheet {
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0;
+  }
+  .sheet.key {
+    break-before: page;
+  }
+  .sheet-grid.across {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4.5mm 6mm;
+  }
+  .sheet-grid.stacked {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 7mm 6mm;
+  }
+  .sheet-grid li {
+    font-size: 15pt;
+  }
+}

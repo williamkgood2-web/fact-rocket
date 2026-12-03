@@ -16,6 +16,7 @@ import { parentScreen } from './screens/parent';
 import { placementScreen } from './screens/placement';
 import { sprintScreen } from './screens/sprint';
 import { stickersScreen } from './screens/stickers';
+import { worksheetScreen } from './screens/worksheet';
 
 const root = document.getElementById('app')!;
 let cleanup: void | (() => void);
@@ -66,6 +67,8 @@ function render(s: Screen): void | (() => void) {
       return parentScreen(root, app, s);
     case 'sprint':
       return sprintScreen(root, app, s);
+    case 'worksheet':
+      return worksheetScreen(root, app, s);
     case 'stickers':
       return stickersScreen(root, app, s);
     case 'placement':

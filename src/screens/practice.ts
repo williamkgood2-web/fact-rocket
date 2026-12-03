@@ -1,7 +1,7 @@
 import type { ScreenFn } from '../app';
 import { confetti, h, starsView } from '../dom';
 import { buildTest, dayKey, pickPractice, shuffle, weakFacts, type AnswerResult } from '../engine';
-import { factText } from '../skills';
+import { factSolved } from '../skills';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applyPractice, levelById, openFacts } from '../store';
@@ -34,7 +34,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
 
   const counter = h('span', { class: 'pill' });
   const prob = problemView();
-  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const entry = answerEntry(3, (v) => prob.setAnswer(v));
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
   const speakBtn = speakButton(() => qs[i] ?? null);
@@ -117,7 +117,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
       tries++;
       entry.clear();
       showHint();
-      msg.textContent = tries >= 2 ? `${factText(f)} = ${f.answer}. Type ${f.answer}.` : 'Not quite. Try again!';
+      msg.textContent = tries >= 2 ? `${factSolved(f)}. Type ${f.answer}.` : 'Not quite. Try again!';
       msg.className = 'msg bad-text';
     }
   }

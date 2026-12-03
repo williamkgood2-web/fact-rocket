@@ -12,10 +12,12 @@ import {
   placementStep,
   factSpeech,
   weakFacts,
+  blocksPlan,
+  worksheetFacts,
 } from './engine';
-import { applyPlacement, applySprint, applyTestResult, newProfile, openFacts, parseData, unlockedIndex } from './store';
+import { applyPlacement, applySprint, applyTestResult, newProfile, openFacts, parseData, switchTrack, unlockedIndex } from './store';
 import { STICKERS, awardStickers } from './stickers';
-import { TRACKS } from './skills';
+import { TRACKS, factSolved, factText, getTrack } from './skills';
 
 const track = TRACKS[0];
 
@@ -252,5 +254,89 @@ describe('stickers', () => {
 
   it('reads facts aloud as words', () => {
     expect(factSpeech(track.levels[10].facts[0])).toMatch(/^\d+ minus \d+$/);
+  });
+});
+
+describe('phase 3 skill sets', () => {
+  const all = TRACKS.flatMap((t) => t.levels);
+
+  it('every level in every skill set has facts with whole-number answers 0–100', () => {
+    for (const l of all) {
+      expect(l.facts.length, l.id).toBeGreaterThan(0);
+      for (const f of l.facts) {
+        expect(Number.isInteger(f.answer)).toBe(true);
+        expect(f.answer, f.key).toBeGreaterThanOrEqual(0);
+        expect(f.answer, f.key).toBeLessThanOrEqual(100);
+      }
+    }
+  });
+
+  it('level ids are unique across all skill sets', () => {
+    expect(new Set(all.map((l) => l.id)).size).toBe(all.length);
+  });
+
+  it('a fact key always means the same answer', () => {
+    const seen = new Map<string, number>();
+    for (const f of all.flatMap((l) => l.facts)) {
+      expect(seen.get(f.key) ?? f.answer, f.key).toBe(f.answer);
+      seen.set(f.key, f.answer);
+    }
+  });
+
+  it('regrouping levels really regroup, and the others never do', () => {
+    const to100 = getTrack('to-100');
+    const lvl = (id: string) => to100.levels.find((l) => l.id === id)!.facts;
+    expect(lvl('to100-03').every((f) => (f.a % 10) + (f.b % 10) <= 9)).toBe(true);
+    expect(lvl('to100-04').every((f) => (f.a % 10) + (f.b % 10) >= 10)).toBe(true);
+    expect(lvl('to100-05').every((f) => f.a % 10 >= f.b % 10)).toBe(true);
+    expect(lvl('to100-06').every((f) => f.a % 10 < f.b % 10)).toBe(true);
+  });
+
+  it('missing-number problems read and solve correctly', () => {
+    const f = getTrack('to-100').levels[1].facts.find((x) => x.key === '47=40+_')!;
+    expect(f.answer).toBe(7);
+    expect(factText(f)).toBe('47 = 40 + _');
+    expect(factSolved(f)).toBe('47 = 40 + 7');
+    expect(factSpeech(f)).toBe('47 equals 40 plus what?');
+    const g = getTrack('to-100').levels[1].facts.find((x) => x.key === '47=_+7')!;
+    expect(g.answer).toBe(40);
+    expect(factSolved(g)).toBe('47 = 40 + 7');
+  });
+
+  it('times facts', () => {
+    const f = getTrack('times').levels[11].facts.find((x) => x.key === '7×8')!;
+    expect(f.answer).toBe(56);
+    expect(factSpeech(f)).toBe('7 times 8');
+  });
+
+  it('base-ten picture breaks a ten only when needed', () => {
+    expect(blocksPlan(52, '-', 17)).toMatchObject({ tens: 4, ones: 12, goneTens: 1, goneOnes: 7, broke: true });
+    expect(blocksPlan(58, '-', 23)).toMatchObject({ tens: 5, ones: 8, goneTens: 2, goneOnes: 3, broke: false });
+    expect(blocksPlan(38, '+', 25)).toMatchObject({ tens: 3, ones: 8, addTens: 2, addOnes: 5 });
+  });
+
+  it('skill sets can be switched on, and old saves keep working', () => {
+    const p = newProfile('Test', '🦊');
+    expect(p.tracks).toEqual(['within-20']);
+    switchTrack(p, 'times');
+    expect(p.tracks).toEqual(['within-20', 'times']);
+    expect(p.selectedLevelId).toBe('x-01');
+    const old = parseData(JSON.stringify({ version: 1, profiles: [{ ...p, tracks: undefined, trackId: 'within-20' }], activeId: p.id }));
+    expect(old.profiles[0].tracks).toEqual(['within-20']);
+  });
+});
+
+describe('worksheets', () => {
+  const pool = track.levels[9].facts;
+  it('puts tricky facts in, fills to the count, and avoids back-to-back repeats', () => {
+    const tricky = pool.slice(0, 3);
+    for (let n = 0; n < 20; n++) {
+      const ws = worksheetFacts(tricky, pool, {}, 30, 3000);
+      expect(ws).toHaveLength(30);
+      for (const f of tricky) expect(ws.filter((x) => x.key === f.key).length).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('works with no tricky facts', () => {
+    expect(worksheetFacts([], pool, {}, 20, 3000)).toHaveLength(20);
   });
 });

@@ -1,9 +1,9 @@
 /** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints. */
 import { h, pulse } from './dom';
-import { factSpeech, takeAwayDots } from './engine';
+import { blocksPlan, takeAwayDots } from './engine';
 import { canSpeak, speak } from './speech';
 import type { Sticker } from './stickers';
-import { factText, type Fact } from './skills';
+import { factSpeech, factText, type Fact } from './skills';
 
 export interface NumPad {
   el: HTMLElement;
@@ -69,17 +69,34 @@ export function answerEntry(max: number, render: (v: string) => void) {
 
 export function problemView() {
   const q = h('span', { class: 'q' });
+  const eq = h('span', { class: 'eq' }, '=');
   const ans = h('span', { class: 'ans empty' });
-  const el = h('div', { class: 'problem' }, q, h('span', { class: 'eq' }, '='), ans);
+  const after = h('span', { class: 'q after', hidden: true });
+  const el = h('div', { class: 'problem' }, q, eq, ans, after);
+  const size = (chars: number) => {
+    el.classList.toggle('long', chars >= 6);
+    el.classList.toggle('xlong', chars >= 9);
+  };
   return {
     el,
     setFact(f: Fact) {
-      this.setText(factText(f));
-      el.setAttribute('aria-label', `${factText(f)} equals`);
+      if (f.form) {
+        // Missing number: "47 = 40 + [ ]" or "47 = [ ] + 7".
+        q.textContent = f.form.before;
+        eq.hidden = true;
+        after.textContent = f.form.after;
+        after.hidden = !f.form.after;
+        size(f.form.before.length + f.form.after.length + 2);
+      } else {
+        this.setText(factText(f));
+      }
+      el.setAttribute('aria-label', factSpeech(f));
     },
     setText(text: string) {
       q.textContent = text;
-      el.classList.toggle('long', text.length >= 6);
+      eq.hidden = false;
+      after.hidden = true;
+      size(text.length + 2);
     },
     setAnswer(v: string) {
       ans.textContent = v;
@@ -92,10 +109,18 @@ export function problemView() {
 }
 
 /**
- * Ten-frame picture of a fact. Addition: first number in purple, second in orange.
- * Subtraction: the whole, with the part being taken away crossed out.
+ * A picture that shows how to work the problem out:
+ * - small adding and taking away: ten frames
+ * - bigger numbers: base-ten blocks (tens rods and ones cubes)
+ * - times: an array, a rows of b
  */
 export function hintVisual(f: Fact): HTMLElement {
+  if (f.op === '×') return arrayVisual(f);
+  if (Math.max(f.a, f.op === '+' ? f.a + f.b : 0) > 20) return blocksVisual(f);
+  return tenFrameVisual(f);
+}
+
+function tenFrameVisual(f: Fact): HTMLElement {
   const total = f.op === '+' ? f.a + f.b : f.a;
   const frames = Math.max(1, Math.ceil(total / 10));
   const gone = f.op === '-' ? takeAwayDots(f.a, f.b) : [];
@@ -104,8 +129,7 @@ export function hintVisual(f: Fact): HTMLElement {
     if (f.op === '+') return i < f.a ? 'dot a' : 'dot b';
     return gone[i] ? 'dot gone' : 'dot a';
   };
-  const caption =
-    f.op === '+' ? `${f.a} and ${f.b} more` : `${f.a} take away ${f.b}`;
+  const caption = f.op === '+' ? `${f.a} and ${f.b} more` : `${f.a} take away ${f.b}`;
   return h(
     'div',
     { class: 'hint-visual', role: 'img', 'aria-label': caption },
@@ -115,6 +139,51 @@ export function hintVisual(f: Fact): HTMLElement {
       Array.from({ length: frames }, (_, fi) =>
         h('div', { class: 'frame' }, Array.from({ length: 10 }, (_, ci) => h('span', { class: kindAt(fi * 10 + ci) }))),
       ),
+    ),
+    h('p', { class: 'hint-caption' }, caption),
+  );
+}
+
+function blocksVisual(f: Fact): HTMLElement {
+  // Missing tens or ones ("47 = 40 + _"): show the number split into tens (purple) and ones (orange).
+  const plan = f.form ? blocksPlan(f.a - (f.a % 10), '+', f.a % 10) : blocksPlan(f.a, f.op === '-' ? '-' : '+', f.b);
+  const rod = (cls: string) => h('span', { class: `rod ${cls}` }, Array.from({ length: 10 }, () => h('span')));
+  const cube = (cls: string) => h('span', { class: `cube ${cls}` });
+  // Crossed-out blocks are the last ones in each group, so what is left stays together.
+  const rods = [
+    ...Array.from({ length: plan.tens }, (_, i) => rod(i >= plan.tens - plan.goneTens ? 'a gone' : 'a')),
+    ...Array.from({ length: plan.addTens }, () => rod('b')),
+  ];
+  const cubes = [
+    ...Array.from({ length: plan.ones }, (_, i) => cube(i >= plan.ones - plan.goneOnes ? 'a gone' : 'a')),
+    ...Array.from({ length: plan.addOnes }, () => cube('b')),
+  ];
+  const caption = f.form
+    ? `${f.a} is ${Math.floor(f.a / 10)} tens and ${f.a % 10} ones.`
+    : f.op === '+' && f.b < 10 && f.a % 10 === 0
+      ? `${f.a / 10} tens and ${f.b} ones.`
+      : f.op === '+'
+        ? `${f.a} and ${f.b} more. Put the ones together: 10 ones make a new ten.`
+      : plan.broke
+        ? `${f.a} take away ${f.b}. Not enough ones, so one ten became 10 ones.`
+        : `${f.a} take away ${f.b}. Take away tens, then ones.`;
+  return h(
+    'div',
+    { class: 'hint-visual blocks', role: 'img', 'aria-label': caption },
+    h('div', { class: 'blocks-row' }, h('div', { class: 'rods' }, rods), h('div', { class: 'cubes' }, cubes)),
+    h('p', { class: 'hint-caption' }, caption),
+  );
+}
+
+function arrayVisual(f: Fact): HTMLElement {
+  const caption = f.a === 0 || f.b === 0 ? `${f.a} rows of ${f.b} is nothing at all` : `${f.a} rows of ${f.b}`;
+  return h(
+    'div',
+    { class: 'hint-visual', role: 'img', 'aria-label': caption },
+    h(
+      'div',
+      { class: 'array', style: `grid-template-columns: repeat(${Math.max(1, f.b)}, auto)` },
+      Array.from({ length: f.a * f.b }, (_, i) => h('span', { class: `dot ${Math.floor(i / f.b) % 2 ? 'b' : 'a'}` })),
     ),
     h('p', { class: 'hint-caption' }, caption),
   );

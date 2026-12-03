@@ -1,6 +1,6 @@
 import type { Screen, ScreenFn } from '../app';
 import { confetti, h } from '../dom';
-import { factText, type Fact } from '../skills';
+import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
 import { answerEntry, autoSpeak, hintVisual, numPad, problemView, speakButton } from '../widgets';
 
@@ -13,7 +13,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
 
   const counter = h('span', { class: 'pill' });
   const prob = problemView();
-  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const entry = answerEntry(3, (v) => prob.setAnswer(v));
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
   const pad = numPad({
@@ -50,7 +50,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     prob.setFact(f);
     entry.clear();
     counter.textContent = `${i + 1} of ${s.facts.length}`;
-    msg.textContent = 'Use the dots to help.';
+    msg.textContent = 'Use the picture to help.';
     msg.className = 'msg';
     hint.replaceChildren(hintVisual(f));
     autoSpeak(app.profile.settings.readAloud, f);
@@ -63,7 +63,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     if (Number(entry.value) === f.answer) {
       sfx.good();
       prob.flash('good');
-      msg.textContent = `Yes! ${factText(f)} = ${f.answer}`;
+      msg.textContent = `Yes! ${factSolved(f)}`;
       msg.className = 'msg good-text';
       locked = true;
       timeouts.push(
@@ -79,7 +79,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
       prob.flash('bad');
       tries++;
       entry.clear();
-      msg.textContent = tries >= 2 ? `It’s ${f.answer}. Type ${f.answer}.` : 'Not quite. Count the dots and try again.';
+      msg.textContent = tries >= 2 ? `It’s ${f.answer}. Type ${f.answer}.` : 'Not quite. Use the picture and try again.';
       msg.className = 'msg bad-text';
     }
   }

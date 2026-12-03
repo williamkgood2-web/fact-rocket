@@ -43,6 +43,12 @@ export const STICKERS: Sticker[] = [
   { id: 'facts-25', emoji: '🧠', name: 'Brainy', how: 'Know 25 facts fast', earned: (p) => fastFacts(p) >= 25 },
   { id: 'facts-75', emoji: '🦉', name: 'Wise owl', how: 'Know 75 facts fast', earned: (p) => fastFacts(p) >= 75 },
   { id: 'facts-150', emoji: '🐉', name: 'Fact dragon', how: 'Know 150 facts fast', earned: (p) => fastFacts(p) >= 150 },
+  { id: 'place-value', emoji: '🧱', name: 'Block builder', how: 'Pass Add and subtract tens', earned: (p) => passed(p, 'pv-04') },
+  { id: 'regroup', emoji: '🔄', name: 'Ten trader', how: 'Pass Break a ten', earned: (p) => passed(p, 'to100-06') },
+  { id: 'to-100', emoji: '🎯', name: 'Century', how: 'Pass Adding to 100 mix', earned: (p) => passed(p, 'to100-07') },
+  { id: 'times-5', emoji: '✋', name: 'High five', how: 'Pass the ×5 level', earned: (p) => passed(p, 'x-04') },
+  { id: 'times-9', emoji: '🧮', name: 'Nifty nines', how: 'Pass the ×9 level', earned: (p) => passed(p, 'x-11') },
+  { id: 'times-all', emoji: '🏅', name: 'Times champion', how: 'Pass Times tables mix', earned: (p) => passed(p, 'x-12') },
 ];
 
 /** Gives her any stickers she has newly earned and returns them (to celebrate on screen). */

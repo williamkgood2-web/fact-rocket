@@ -1,7 +1,7 @@
 import type { ScreenFn } from '../app';
 import { confetti, confirmBox, fmtTime, h } from '../dom';
 import { buildTest, dayKey, type AnswerResult } from '../engine';
-import { factText, type Fact } from '../skills';
+import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applySprint, levelById, SPRINT_SECONDS } from '../store';
@@ -30,7 +30,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const clock = h('span', { class: 'pill clock', role: 'timer' }, fmtTime(SPRINT_SECONDS));
   const bar = h('div', { class: 'bar-fill' });
   const prob = problemView();
-  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const entry = answerEntry(3, (v) => prob.setAnswer(v));
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' }, best != null ? `Score to beat: ${best}` : 'Get as many as you can!');
   const pad = numPad({
     onDigit: (d) => running && !locked && entry.digit(d),
@@ -121,7 +121,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
       // Calm: show the right answer for a moment, then the next one.
       locked = true;
       msg.className = 'msg';
-      msg.textContent = `${factText(f)} = ${f.answer}`;
+      msg.textContent = factSolved(f);
       prob.setAnswer(String(f.answer));
       timeouts.push(
         window.setTimeout(() => {

@@ -1,6 +1,6 @@
 /** Saved data: players, settings and progress, kept in this browser's localStorage. */
 import { bumpStreak, recordAnswer, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
-import { TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
+import { DEFAULT_TRACK, TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
 
 export interface Settings {
   questionCount: number;
@@ -36,7 +36,10 @@ export interface Profile {
   name: string;
   avatar: string;
   settings: Settings;
+  /** The skill set she is working in now. */
   trackId: string;
+  /** Skill sets a grown-up has turned on for her. */
+  tracks: string[];
   /** Highest unlocked level index, per track. */
   unlocked: Record<string, number>;
   selectedLevelId: string | null;
@@ -67,19 +70,22 @@ const HISTORY_LIMIT = 500;
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function newProfile(name: string, avatar: string, startIndex = 0): Profile {
-  const trackId = TRACKS[0].id;
+  const trackId = DEFAULT_TRACK;
   return normalizeProfile({ id: uid(), name, avatar, trackId, unlocked: { [trackId]: startIndex } });
 }
 
 /** Fills in anything missing so older saves keep working as the app grows. */
 export function normalizeProfile(p: Partial<Profile>): Profile {
-  const trackId = p.trackId && TRACKS.some((t) => t.id === p.trackId) ? p.trackId : TRACKS[0].id;
+  const trackId = p.trackId && TRACKS.some((t) => t.id === p.trackId) ? p.trackId : DEFAULT_TRACK;
+  const tracks = (p.tracks ?? []).filter((id) => TRACKS.some((t) => t.id === id));
+  if (!tracks.includes(trackId)) tracks.unshift(trackId);
   return {
     id: p.id ?? uid(),
     name: p.name ?? 'Player',
     avatar: p.avatar ?? AVATARS[0],
     settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
     trackId,
+    tracks,
     unlocked: p.unlocked ?? { [trackId]: 0 },
     selectedLevelId: p.selectedLevelId ?? null,
     stars: p.stars ?? {},
@@ -250,11 +256,30 @@ export function applySprint(
   return { score, prevBest, newBest };
 }
 
-/** Every fact in the levels she has open (deduplicated), for the fix-it review. */
+/** Every fact in the levels she has open, across her skill sets (deduplicated), for the fix-it review. */
 export function openFacts(p: Profile): Fact[] {
   const seen = new Set<string>();
   const out: Fact[] = [];
-  for (const l of trackOf(p).levels.slice(0, unlockedIndex(p) + 1))
+  for (const l of p.tracks.flatMap((id) => openLevels(p, id)))
     for (const f of l.facts) if (!seen.has(f.key)) (seen.add(f.key), out.push(f));
   return out;
+}
+
+/** Highest unlocked level index in a given skill set. */
+export function unlockedIn(p: Profile, trackId: string): number {
+  const t = getTrack(trackId);
+  return Math.max(0, Math.min(p.unlocked[t.id] ?? 0, t.levels.length - 1));
+}
+
+/** The levels she can play in a skill set. */
+export function openLevels(p: Profile, trackId: string): Level[] {
+  return getTrack(trackId).levels.slice(0, unlockedIn(p, trackId) + 1);
+}
+
+/** Switch her to another skill set (turning it on if needed) and pick a level there. */
+export function switchTrack(p: Profile, trackId: string, levelId?: string): void {
+  const t = getTrack(trackId);
+  if (!p.tracks.includes(t.id)) p.tracks.push(t.id);
+  p.trackId = t.id;
+  p.selectedLevelId = levelId ?? t.levels[unlockedIn(p, t.id)].id;
 }

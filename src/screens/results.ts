@@ -52,10 +52,11 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
                   h(
                     'li',
                     null,
-                    `${factText(r.fact)} = `,
+                    `${r.fact.form ? r.fact.form.before : `${factText(r.fact)} =`} `,
                     h('s', { class: 'bad-text' }, String(r.given ?? '')),
                     ' ',
                     h('b', { class: 'good-text' }, String(r.fact.answer)),
+                    r.fact.form?.after ? ` ${r.fact.form.after}` : '',
                   ),
                 ),
               ),

@@ -25,7 +25,7 @@ export const testScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const clock = h('span', { class: 'pill clock', role: 'timer' }, fmtTime(rules.timeSeconds));
   const bar = h('div', { class: 'bar-fill' });
   const prob = problemView();
-  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const entry = answerEntry(3, (v) => prob.setAnswer(v));
   const pad = numPad({
     onDigit: (d) => running && entry.digit(d),
     onBack: () => running && entry.back(),

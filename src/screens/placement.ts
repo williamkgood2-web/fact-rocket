@@ -60,7 +60,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
     rocket,
   );
   const prob = problemView();
-  const entry = answerEntry(2, (v) => prob.setAnswer(v));
+  const entry = answerEntry(3, (v) => prob.setAnswer(v));
   const speakBtn = speakButton(() => current);
   const skipBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: () => answer(null) }, 'Skip ➜');
 

@@ -6,7 +6,8 @@ export type Screen =
   | { name: 'welcome'; fromParent?: boolean }
   | { name: 'profiles' }
   | { name: 'home' }
-  | { name: 'levels' }
+  | { name: 'levels'; trackId?: string }
+  | { name: 'worksheet'; profileId: string }
   | { name: 'test'; levelId: string }
   | {
       name: 'results';

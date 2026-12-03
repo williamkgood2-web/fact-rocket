@@ -229,7 +229,65 @@ export function weakFacts(pool: Fact[], stats: Record<string, FactStat>, slowMs:
   return [...missed, ...slow];
 }
 
-/** Speakable text for a fact, e.g. "13 minus 5". */
-export function factSpeech(f: Fact): string {
-  return `${f.a} ${f.op === '+' ? 'plus' : 'minus'} ${f.b}`;
+export { factSpeech } from './skills';
+
+// ---------- base-ten blocks picture ----------
+
+export interface BlocksPlan {
+  /** First number as rods (tens) and cubes (ones). */
+  tens: number;
+  ones: number;
+  /** Addition: what the second number adds, drawn in the second color. */
+  addTens: number;
+  addOnes: number;
+  /** Subtraction: how many rods and cubes get crossed out. */
+  goneTens: number;
+  goneOnes: number;
+  /** Subtraction that needs regrouping: one ten was broken into 10 ones. */
+  broke: boolean;
+}
+
+/**
+ * How to draw a + b or a − b with tens rods and ones cubes. When there aren't enough ones to
+ * take away, one rod is traded for 10 cubes first, the way 2nd graders are taught to regroup.
+ */
+export function blocksPlan(a: number, op: '+' | '-', b: number): BlocksPlan {
+  let tens = Math.floor(a / 10);
+  let ones = a % 10;
+  const bt = Math.floor(b / 10);
+  const bo = b % 10;
+  if (op === '+') return { tens, ones, addTens: bt, addOnes: bo, goneTens: 0, goneOnes: 0, broke: false };
+  let broke = false;
+  if (bo > ones && tens > 0) {
+    tens -= 1;
+    ones += 10;
+    broke = true;
+  }
+  return { tens, ones, addTens: 0, addOnes: 0, goneTens: bt, goneOnes: bo, broke };
+}
+
+// ---------- printable worksheets ----------
+
+/**
+ * Problems for a paper worksheet. Tricky facts come first (each up to twice), then the rest is
+ * filled from the fill pool, leaning toward weak facts. Shuffled, with no fact twice in a row.
+ */
+export function worksheetFacts(
+  tricky: Fact[],
+  fill: Fact[],
+  stats: Record<string, FactStat>,
+  count: number,
+  slowMs: number,
+  rand = Math.random,
+): Fact[] {
+  const picked = [...tricky, ...tricky].slice(0, Math.min(count, tricky.length * 2));
+  if (picked.length < count && fill.length) picked.push(...pickPractice(fill, stats, count - picked.length, slowMs, rand));
+  const out = shuffle(picked, rand);
+  // Break up repeats that landed side by side.
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].key !== out[i - 1].key) continue;
+    const j = out.findIndex((f, k) => k > i && f.key !== out[i].key && out[k - 1]?.key !== out[i].key && out[k + 1]?.key !== out[i].key);
+    if (j > 0) [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }

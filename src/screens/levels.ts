@@ -1,12 +1,14 @@
 import type { ScreenFn } from '../app';
 import { h, starsView } from '../dom';
-import { activeLevel, trackOf, unlockedIndex } from '../store';
+import { getTrack } from '../skills';
+import { activeLevel, switchTrack, unlockedIn } from '../store';
 
-export const levelsScreen: ScreenFn<unknown> = (root, app) => {
+/** Every level of a skill set, with tabs to switch between the skill sets a grown-up turned on. */
+export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
   const p = app.profile;
-  const t = trackOf(p);
-  const maxIndex = unlockedIndex(p);
-  const current = activeLevel(p).level.id;
+  const t = getTrack(s.trackId && p.tracks.includes(s.trackId) ? s.trackId : p.trackId);
+  const maxIndex = unlockedIn(p, t.id);
+  const current = p.trackId === t.id ? activeLevel(p).level.id : null;
   const groups = [...new Set(t.levels.map((l) => l.group))];
 
   root.append(
@@ -19,6 +21,25 @@ export const levelsScreen: ScreenFn<unknown> = (root, app) => {
         h('button', { class: 'link-btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '← Home'),
         h('h1', null, 'Levels'),
       ),
+      p.tracks.length > 1
+        ? h(
+            'div',
+            { class: 'chips track-tabs', role: 'tablist' },
+            p.tracks.map((id) =>
+              h(
+                'button',
+                {
+                  class: `chip ${id === t.id ? 'on' : ''}`,
+                  type: 'button',
+                  role: 'tab',
+                  'aria-selected': String(id === t.id),
+                  onclick: () => app.go({ name: 'levels', trackId: id }),
+                },
+                getTrack(id).short,
+              ),
+            ),
+          )
+        : null,
       groups.map((g) =>
         h(
           'section',
@@ -37,7 +58,7 @@ export const levelsScreen: ScreenFn<unknown> = (root, app) => {
                   type: 'button',
                   disabled: locked,
                   onclick: () => {
-                    p.selectedLevelId = l.id;
+                    switchTrack(p, t.id, l.id);
                     app.save();
                     app.go({ name: 'home' });
                   },
