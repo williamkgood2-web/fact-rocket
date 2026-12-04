@@ -87,7 +87,29 @@ describe('fact stats', () => {
     s = recordAnswer(s, true, 1000);
     expect(factStatus(s, 3000)).toBe('missed');
     s = recordAnswer(s, true, 1000);
-    expect(factStatus(s, 3000)).toBe('fast');
+    expect(factStatus(s, 3000)).toBe('super');
+  });
+
+  it('speed colors step up 2 seconds at a time: purple, green, yellow, orange', () => {
+    const at = (ms: number) => factStatus(recordAnswer(undefined, true, ms), 5000);
+    expect(at(4900)).toBe('super');
+    expect(at(5000)).toBe('fast');
+    expect(at(7000)).toBe('fast');
+    expect(at(7100)).toBe('slow');
+    expect(at(9000)).toBe('slow');
+    expect(at(9100)).toBe('veryslow');
+  });
+
+  it('yellow and orange facts need fixing (orange first), purple and green do not', () => {
+    const pool = track.levels.find((l) => l.id === 'add-04')!.facts.slice(0, 4);
+    const [purple, green, yellow, orange] = pool;
+    const stats = {
+      [purple.key]: recordAnswer(undefined, true, 3000),
+      [green.key]: recordAnswer(undefined, true, 6500),
+      [yellow.key]: recordAnswer(undefined, true, 8000),
+      [orange.key]: recordAnswer(undefined, true, 12000),
+    };
+    expect(weakFacts(pool, stats, 5000).map((f) => f.key)).toEqual([orange.key, yellow.key]);
   });
 
   it('practice picks weak facts more often', () => {

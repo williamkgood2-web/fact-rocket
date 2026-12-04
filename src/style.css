@@ -16,6 +16,11 @@
   --warn: #e69a12;
   --warn-bg: #fff1d6;
   --new: #e2def0;
+  --super: #8a3ffc;
+  --slow: #f2bf26;
+  --veryslow: #ee6a12;
+  --veryslow-bg: #ffe6d4;
+  --veryslow-ink: #9c3d00;
   /* Text on colored buttons and tinted backgrounds. */
   --on-primary: #fff;
   --on-accent: #fff;
@@ -1087,12 +1092,20 @@ select:focus-visible {
   background: transparent;
 }
 
+.s-super {
+  background: var(--super);
+}
+
 .s-fast {
   background: var(--good);
 }
 
 .s-slow {
-  background: var(--warn);
+  background: var(--slow);
+}
+
+.s-veryslow {
+  background: var(--veryslow);
 }
 
 .s-missed {
@@ -1529,6 +1542,11 @@ select:focus-visible {
 .fact-chip.s-slow {
   background: var(--warn-bg);
   color: var(--warn-ink);
+}
+
+.fact-chip.s-veryslow {
+  background: var(--veryslow-bg);
+  color: var(--veryslow-ink);
 }
 
 /* ---------- printable worksheet ---------- */

@@ -10,7 +10,14 @@ export interface FactStat {
   avgMs: number | null;
 }
 
-export type FactStatus = 'new' | 'missed' | 'slow' | 'fast';
+/**
+ * Speed colors step up 2 seconds at a time from the speed setting (5 s here):
+ * super = purple, under 5 s · fast = green, up to 7 s · slow = yellow, up to 9 s · veryslow = orange, slower.
+ */
+export type FactStatus = 'new' | 'missed' | 'veryslow' | 'slow' | 'fast' | 'super';
+
+/** How many more seconds each speed color gets than the one before it. */
+export const SPEED_STEP_MS = 2000;
 
 export interface AnswerResult {
   fact: Fact;
@@ -56,12 +63,20 @@ export function buildTest(pool: Fact[], count: number, rand = Math.random): Fact
   return out.slice(0, count);
 }
 
-export function factStatus(stat: FactStat | undefined, slowMs: number): FactStatus {
+/** speedMs is the speed setting: under it is purple, then each color gets SPEED_STEP_MS more. */
+export function factStatus(stat: FactStat | undefined, speedMs: number): FactStatus {
   if (!stat || stat.tries === 0) return 'new';
   if (stat.recent.slice(-3).includes(false)) return 'missed';
-  if (stat.avgMs != null && stat.avgMs > slowMs) return 'slow';
-  return 'fast';
+  const ms = stat.avgMs;
+  if (ms == null) return 'fast';
+  if (ms < speedMs) return 'super';
+  if (ms <= speedMs + SPEED_STEP_MS) return 'fast';
+  if (ms <= speedMs + 2 * SPEED_STEP_MS) return 'slow';
+  return 'veryslow';
 }
+
+/** Purple and green both count as knowing a fact fast. */
+export const knowsFast = (s: FactStatus): boolean => s === 'super' || s === 'fast';
 
 export function recordAnswer(stat: FactStat | undefined, correct: boolean, ms: number | null): FactStat {
   const s: FactStat = stat
@@ -78,7 +93,7 @@ export function recordAnswer(stat: FactStat | undefined, correct: boolean, ms: n
   return s;
 }
 
-const WEIGHT: Record<FactStatus, number> = { missed: 6, slow: 3, new: 2, fast: 1 };
+const WEIGHT: Record<FactStatus, number> = { missed: 6, veryslow: 4, slow: 3, new: 2, fast: 1, super: 1 };
 
 /** Practice leans toward facts she misses, answers slowly, or hasn't seen yet. */
 export function pickPractice(
@@ -218,15 +233,17 @@ export function placementFacts(
 export function weakFacts(pool: Fact[], stats: Record<string, FactStat>, slowMs: number): Fact[] {
   const seen = new Set<string>();
   const missed: Fact[] = [];
+  const verySlow: Fact[] = [];
   const slow: Fact[] = [];
   for (const f of pool) {
     if (seen.has(f.key)) continue;
     seen.add(f.key);
     const s = factStatus(stats[f.key], slowMs);
     if (s === 'missed') missed.push(f);
+    else if (s === 'veryslow') verySlow.push(f);
     else if (s === 'slow') slow.push(f);
   }
-  return [...missed, ...slow];
+  return [...missed, ...verySlow, ...slow];
 }
 
 export { factSpeech } from './skills';

@@ -1,6 +1,6 @@
 import type { ScreenFn } from '../app';
 import { fmtTime, h } from '../dom';
-import { currentStreak, dayKey, factStatus, weakFacts, type FactStatus } from '../engine';
+import { currentStreak, dayKey, factStatus, SPEED_STEP_MS, weakFacts, type FactStatus } from '../engine';
 import { factSolved, makeFact, TRACKS, getTrack, type Fact } from '../skills';
 import { openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
@@ -8,8 +8,10 @@ import { setTheme, THEMES, type ThemeId } from '../theme';
 import { canSpeak, speak } from '../speech';
 
 const STATUS_LABEL: Record<FactStatus, string> = {
+  super: 'Super fast',
   fast: 'Knows it fast',
   slow: 'Slow',
+  veryslow: 'Very slow',
   missed: 'Missed recently',
   new: 'Not seen yet',
 };
@@ -24,6 +26,9 @@ const MODE_LABEL: Record<TestRecord['mode'], string> = {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** Where the speed colors change, in seconds, for a speed setting: purple, green and yellow end here. */
+const speedSteps = (speed: number) => [0, 1, 2].map((i) => speed + (i * SPEED_STEP_MS) / 1000);
+
 const TIME_OPTIONS =[30, 45, 60, 90, 120, 150, 180, 240, 300, 600];
 
 export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => {
@@ -32,6 +37,10 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
   const reload = () => app.go({ name: 'parent', profileId: p.id }, { keepScroll: true });
   const st = p.settings;
   const slowMs = () => st.slowSeconds * 1000;
+  const speedNote = () => {
+    const [purple, green, yellow] = speedSteps(st.slowSeconds);
+    return `Answered right: purple in under ${purple} seconds, green up to ${green}, yellow up to ${yellow}, orange slower than that. Yellow and orange facts show up in Needs work.`;
+  };
   const save = () => {
     app.save();
     summary.textContent = passRule();
@@ -202,7 +211,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     const avg = stat.avgMs != null ? ` · about ${(stat.avgMs / 1000).toFixed(1)}s` : '';
     return `${factSolved(f)} · ${stat.right} of ${stat.tries} right${avg} · ${status}`;
   };
-  const counts: Record<FactStatus, number> = { fast: 0, slow: 0, missed: 0, new: 0 };
+  const counts: Record<FactStatus, number> = { super: 0, fast: 0, slow: 0, veryslow: 0, missed: 0, new: 0 };
   const cell = (f: Fact | null) => {
     if (!f) return h('span', { class: 'fcell blank' });
     const status = factStatus(p.facts[f.key], slowMs());
@@ -347,7 +356,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     'section',
     { class: 'card' },
     h('h2', null, 'Fact map'),
-    h('p', { class: 'note' }, `Green facts are answered right in under ${st.slowSeconds} seconds.`),
+    h('p', { class: 'note' }, speedNote()),
     h('h3', null, 'Needs work'),
     needsWork,
     addGrid ? [h('h3', null, 'Addition'), addGrid] : null,
@@ -360,7 +369,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
   const legend = h(
     'div',
     { class: 'legend' },
-    (['fast', 'slow', 'missed', 'new'] as FactStatus[]).map((k) =>
+    (['super', 'fast', 'slow', 'veryslow', 'missed', 'new'] as FactStatus[]).map((k) =>
       h('span', null, h('span', { class: `swatch s-${k}` }), `${STATUS_LABEL[k]} ${counts[k]}`),
     ),
   );
@@ -395,7 +404,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
           numberField('Problems', st.questionCount, 5, 100, (v) => (st.questionCount = v)),
           h('label', { class: 'field' }, h('span', null, 'Time limit'), timeSelect),
           numberField('Mistakes allowed', st.maxMisses, 0, 50, (v) => (st.maxMisses = v)),
-          h('label', { class: 'field' }, h('span', null, 'Counts as slow after'), slowSelect),
+          h('label', { class: 'field' }, h('span', null, 'Purple (super fast) under'), slowSelect),
         ),
         summary,
         h('label', { class: 'field' }, h('span', null, 'Look'), themeSelect),

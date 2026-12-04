@@ -7,6 +7,7 @@ export interface Settings {
   questionCount: number;
   timeSeconds: number;
   maxMisses: number;
+  /** Fact map speed, in seconds: right in under this is purple; green, yellow and orange each get 2 seconds more (SPEED_STEP_MS). */
   slowSeconds: number;
   sound: boolean;
   /** Read problems aloud in the untimed modes. */

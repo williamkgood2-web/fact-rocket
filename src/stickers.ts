@@ -2,7 +2,7 @@
  * The sticker book. Each sticker has a rule checked against her saved progress, so stickers
  * can never get out of step with what she has actually done. Add new ones to the end.
  */
-import { factStatus } from './engine';
+import { factStatus, knowsFast } from './engine';
 import type { Profile } from './store';
 import { theme } from './theme';
 
@@ -20,7 +20,7 @@ export interface Sticker {
 const passed = (p: Profile, levelId: string) => (p.stars[levelId] ?? 0) >= 2;
 const count = (p: Profile, mode: string) => p.history.filter((r) => r.mode === mode).length;
 const fastFacts = (p: Profile) =>
-  Object.values(p.facts).filter((s) => factStatus(s, p.settings.slowSeconds * 1000) === 'fast').length;
+  Object.values(p.facts).filter((s) => knowsFast(factStatus(s, p.settings.slowSeconds * 1000))).length;
 const bestSprint = (p: Profile) => Math.max(0, ...Object.values(p.sprintBest));
 
 export const STICKERS: Sticker[] = [
