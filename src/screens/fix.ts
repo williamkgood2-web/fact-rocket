@@ -2,7 +2,8 @@ import type { Screen, ScreenFn } from '../app';
 import { confetti, h } from '../dom';
 import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
-import { answerEntry, autoSpeak, hintVisual, numPad, problemView, speakButton } from '../widgets';
+import { answerEntry, autoSpeak, foeView, hintVisual, numPad, problemView, speakButton } from '../widgets';
+import { artFor, words } from '../theme';
 
 /** Walk back through missed facts with a ten-frame picture until each one is right. */
 export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, s) => {
@@ -22,10 +23,11 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     onGo: check,
   });
   const speakBtn = speakButton(() => s.facts[i] ?? null);
+  const foe = foeView();
   const body = h(
     'main',
     { class: 'play-body' },
-    h('div', { class: 'problem-wrap' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint),
+    h('div', { class: 'problem-wrap' }, foe.el, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint),
     pad.el,
   );
 
@@ -37,7 +39,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
         'header',
         { class: 'play-top' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Done', onclick: () => app.go(s.then) }, '✕'),
-        h('div', { class: 'play-title' }, '🛠️ Fix my mistakes'),
+        h('div', { class: 'play-title' }, words().fixMistakes),
         counter,
       ),
       body,
@@ -53,6 +55,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     msg.textContent = 'Use the picture to help.';
     msg.className = 'msg';
     hint.replaceChildren(hintVisual(f));
+    foe.spawn();
     autoSpeak(app.profile.settings.readAloud, f);
   }
 
@@ -63,6 +66,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     if (Number(entry.value) === f.answer) {
       sfx.good();
       prob.flash('good');
+      foe.defeat();
       msg.textContent = `Yes! ${factSolved(f)}`;
       msg.className = 'msg good-text';
       locked = true;
@@ -77,6 +81,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     } else {
       sfx.oops();
       prob.flash('bad');
+      foe.taunt();
       tries++;
       entry.clear();
       msg.textContent = tries >= 2 ? `It’s ${f.answer}. Type ${f.answer}.` : 'Not quite. Use the picture and try again.';
@@ -90,7 +95,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
       h(
         'div',
         { class: 'card results' },
-        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '🎉'),
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('fixed')),
         h('h1', null, 'All fixed!'),
         h('p', { class: 'results-line' }, 'Those facts will come back in practice so they stick.'),
         h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go(s.then) }, 'Done'),

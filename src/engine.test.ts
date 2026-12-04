@@ -392,3 +392,25 @@ describe('phase 4 skill sets', () => {
     expect(factSpeech(f)).toBe('56 divided by 8');
   });
 });
+
+describe('looks', () => {
+  it('gives older saves and new players the Demon Hunter look', () => {
+    const p = newProfile('Ava', '🦄');
+    expect(p.settings.theme).toBe('hunter');
+    const { settings, ...rest } = p;
+    const { theme: _gone, ...oldSettings } = settings;
+    const d = parseData(JSON.stringify({ version: 1, profiles: [{ ...rest, settings: oldSettings }], activeId: p.id }));
+    expect(d.profiles[0].settings.theme).toBe('hunter');
+  });
+
+  it('keeps a chosen look and repairs an unknown one', () => {
+    expect(newProfile('Sam', '🐶', 0, 'rocket').settings.theme).toBe('rocket');
+    const p = newProfile('Ava', '🦄');
+    const d = parseData(JSON.stringify({ version: 1, profiles: [{ ...p, settings: { ...p.settings, theme: 'space-pirate' } }], activeId: p.id }));
+    expect(d.profiles[0].settings.theme).toBe('hunter');
+  });
+
+  it('has a photocard version of the rocket-only stickers', () => {
+    expect(STICKERS.find((s) => s.id === 'blast-off')?.hunter).toEqual(['🎤', 'Debut']);
+  });
+});

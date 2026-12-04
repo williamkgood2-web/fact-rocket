@@ -2,6 +2,7 @@ import type { ScreenFn } from '../app';
 import { h } from '../dom';
 import { TRACKS } from '../skills';
 import { AVATARS, newProfile } from '../store';
+import { artFor, DEFAULT_THEME, setTheme, theme, THEMES, words, type ThemeId } from '../theme';
 
 /** First-run setup (for a grown-up), also used to add another player. */
 export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) => {
@@ -30,6 +31,35 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
         },
       },
       a,
+    ),
+  );
+
+  // Look: tapping one previews it right away on this screen.
+  const startTheme = theme();
+  let look: ThemeId = s.fromParent ? DEFAULT_THEME : startTheme;
+  setTheme(look);
+  const hero = h('div', { class: 'hero-icon', 'aria-hidden': 'true' }, artFor('welcome'));
+  const lookButtons = THEMES.map((t) =>
+    h(
+      'button',
+      {
+        class: `choice ${t.id === look ? 'on' : ''}`,
+        type: 'button',
+        'aria-pressed': String(t.id === look),
+        onclick: () => {
+          look = t.id;
+          setTheme(look);
+          hero.replaceChildren(artFor('welcome'));
+          choices[0].querySelector('b')!.textContent = `${words().climbIcon} Find my level`;
+          lookButtons.forEach((b, i) => {
+            const on = THEMES[i].id === look;
+            b.classList.toggle('on', on);
+            b.setAttribute('aria-pressed', String(on));
+          });
+        },
+      },
+      h('b', null, `${t.icon} ${t.name}`),
+      h('small', null, t.blurb),
     ),
   );
 
@@ -69,7 +99,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       h('small', null, sub),
     );
   const choices = [
-    choice(true, '🚀 Find my level', 'A short warm-up, about 3 minutes'),
+    choice(true, `${words().climbIcon} Find my level`, 'A short warm-up, about 3 minutes'),
     choice(false, '🔢 I’ll pick a level', 'Choose where to start yourself'),
   ];
 
@@ -80,7 +110,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       name.focus();
       return;
     }
-    const p = newProfile(n, avatar, findLevel ? 0 : Number(start.value));
+    const p = newProfile(n, avatar, findLevel ? 0 : Number(start.value), look);
     app.data.profiles.push(p);
     app.data.activeId = p.id;
     app.save();
@@ -96,7 +126,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       s.fromParent
         ? h('button', { class: 'link-btn', type: 'button', onclick: () => app.go({ name: 'parent' }) }, '← Back')
         : null,
-      h('div', { class: 'hero' }, h('div', { class: 'hero-icon', 'aria-hidden': 'true' }, '🚀'), h('h1', null, s.fromParent ? 'Add a player' : 'Welcome to Fact Rocket')),
+      h('div', { class: 'hero' }, hero, h('h1', null, s.fromParent ? 'Add a player' : 'Welcome to Fact Rocket')),
       s.fromParent ? null : h('p', { class: 'muted center' }, 'Grown-up setup: who will be practicing?'),
       h(
         'div',
@@ -104,6 +134,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
         h('label', { class: 'field' }, h('span', null, 'Name'), name),
         error,
         h('div', { class: 'field' }, h('span', null, 'Pick a buddy'), h('div', { class: 'avatar-grid' }, avatarButtons)),
+        h('div', { class: 'field' }, h('span', null, 'Look'), h('div', { class: 'choices' }, lookButtons)),
         h('div', { class: 'field' }, h('span', null, 'Starting level'), h('div', { class: 'choices' }, choices)),
         pickField,
         h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: create }, s.fromParent ? 'Add player' : "Let's go"),

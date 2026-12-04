@@ -1,8 +1,10 @@
 import '@fontsource-variable/nunito';
 import './style.css';
+import './theme-hunter.css';
 import type { App, Screen } from './app';
 import { loadData, saveData, type Profile } from './store';
 import { setSoundEnabled } from './sound';
+import { DEFAULT_THEME, setTheme } from './theme';
 import { welcomeScreen } from './screens/welcome';
 import { profilesScreen } from './screens/profiles';
 import { homeScreen } from './screens/home';
@@ -37,6 +39,7 @@ const app: App = {
     cleanup = undefined;
     root.replaceChildren();
     if (this.data.profiles.length) setSoundEnabled(this.profile.settings.sound);
+    setTheme(this.data.profiles.length ? this.profile.settings.theme : DEFAULT_THEME);
     cleanup = render(s);
     window.scrollTo(0, opts?.keepScroll ? scrollY : 0);
   },

@@ -4,6 +4,7 @@ import { factText, type Fact } from '../skills';
 import { stickerById } from '../stickers';
 import { levelById } from '../store';
 import { newStickersView } from '../widgets';
+import { artFor, words } from '../theme';
 
 type ResultsScreen = Extract<Screen, { name: 'results' }>;
 
@@ -14,8 +15,9 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
   const wrong = s.results.filter((r) => !r.correct);
   const next = s.unlockedNext ? levelById(p, s.unlockedNext) : null;
 
+  const w = words();
   const perfect = o.correct === o.total;
-  const title = o.passed ? (perfect ? 'Perfect score!' : `You passed level ${index + 1}!`) : 'Good try!';
+  const title = o.passed ? (perfect ? w.perfectTitle : w.passTitle(index + 1)) : w.tryTitle;
   const line = o.passed
     ? `${o.correct} of ${o.total} right in ${fmtTime(s.seconds)}`
     : `${o.correct} of ${o.total} right. You need ${o.needed} to pass.`;
@@ -30,7 +32,7 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
       h(
         'section',
         { class: 'card results' },
-        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, o.passed ? '🏆' : '💪'),
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor(o.passed ? 'pass' : 'try')),
         h('h1', null, title),
         h('p', { class: 'results-line' }, line),
         o.unanswered ? h('p', { class: 'muted' }, `${o.unanswered} left when time ran out.`) : null,
@@ -74,7 +76,7 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
                 type: 'button',
                 onclick: () => app.go({ name: 'fix', facts: uniqueWrong, then: { name: 'home' } }),
               },
-              '🛠️ Fix my mistakes',
+              w.fixMistakes,
             )
           : null,
         next
@@ -85,7 +87,7 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
                 type: 'button',
                 onclick: () => app.go({ name: 'home' }),
               },
-              '🚀 On to the next level',
+              `${w.nextIcon} On to the next level`,
             )
           : h(
               'button',

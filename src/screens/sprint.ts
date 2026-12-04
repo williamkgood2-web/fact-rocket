@@ -5,7 +5,8 @@ import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applySprint, levelById, SPRINT_SECONDS } from '../store';
-import { answerEntry, newStickersView, numPad, problemView } from '../widgets';
+import { answerEntry, foeView, newStickersView, numPad, problemView } from '../widgets';
+import { artFor, words } from '../theme';
 
 /**
  * Beat my score: as many right as she can in 60 seconds, against her own best for the level.
@@ -26,7 +27,8 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   let clockTimer: number | undefined;
   const timeouts: number[] = [];
 
-  const score = h('span', { class: 'pill score' }, '✓ 0');
+  const w = words();
+  const score = h('span', { class: 'pill score' }, `${w.scoreMark} 0`);
   const clock = h('span', { class: 'pill clock', role: 'timer' }, fmtTime(SPRINT_SECONDS));
   const bar = h('div', { class: 'bar-fill' });
   const prob = problemView();
@@ -41,10 +43,11 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const countdown = h(
     'div',
     { class: 'countdown', 'aria-live': 'assertive' },
-    h('p', null, best != null ? `Beat ${best}!` : 'Get ready!'),
+    h('p', null, best != null ? `Beat ${best}!` : w.ready),
     countNum,
   );
-  const body = h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, prob.el, msg), pad.el);
+  const foe = foeView();
+  const body = h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, foe.el, prob.el, msg), pad.el);
 
   root.append(
     h(
@@ -54,7 +57,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
         'header',
         { class: 'play-top' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop', onclick: askQuit }, '✕'),
-        h('div', { class: 'play-title' }, `⚡ Beat my score · Level ${index + 1}`),
+        h('div', { class: 'play-title' }, `${w.sprintIcon} Beat my score · Level ${index + 1}`),
         score,
         clock,
       ),
@@ -64,7 +67,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     ),
   );
 
-  const steps = ['3', '2', '1', 'Go!'];
+  const steps = ['3', '2', '1', w.go];
   steps.forEach((label, n) =>
     timeouts.push(
       window.setTimeout(() => {
@@ -90,6 +93,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   function show() {
     prob.setFact(facts[i % facts.length]);
     entry.clear();
+    foe.spawn();
     shownAt = performance.now();
   }
 
@@ -111,15 +115,17 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     results.push({ fact: f, given, correct, ms: performance.now() - shownAt });
     i++;
     const right = results.filter((r) => r.correct).length;
-    score.textContent = `✓ ${right}`;
+    score.textContent = `${w.scoreMark} ${right}`;
     if (correct) {
       sfx.good();
+      foe.defeat();
       msg.className = 'msg';
       msg.textContent = best != null && right === best + 1 ? '🎉 New record! Keep going!' : '';
       show();
     } else {
       // Calm: show the right answer for a moment, then the next one.
       locked = true;
+      foe.taunt();
       msg.className = 'msg';
       msg.textContent = factSolved(f);
       prob.setAnswer(String(f.answer));
@@ -160,7 +166,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
       h(
         'div',
         { class: 'card results' },
-        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, r.newBest ? '🏆' : '⚡'),
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor(r.newBest ? 'record' : 'sprint')),
         h('h1', null, title),
         r.newBest && r.prevBest != null ? h('p', { class: 'sprint-score' }, String(r.score)) : null,
         h('p', { class: 'results-line' }, line),
@@ -168,9 +174,9 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
         h(
           'div',
           { class: 'stack' },
-          h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) }, '⚡ Go again'),
+          h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) }, `${w.sprintIcon} Go again`),
           wrong.length
-            ? h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'fix', facts: wrong, then: { name: 'home' } }) }, '🛠️ Fix my mistakes')
+            ? h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'fix', facts: wrong, then: { name: 'home' } }) }, w.fixMistakes)
             : null,
           h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '🏠 Home'),
         ),

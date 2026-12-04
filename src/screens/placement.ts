@@ -6,6 +6,7 @@ import { sfx } from '../sound';
 import { applyPlacement, trackOf, unlockedIndex } from '../store';
 import { answerEntry, autoSpeak, newStickersView, numPad, problemView, speakButton } from '../widgets';
 import { awardStickers } from '../stickers';
+import { artFor, words } from '../theme';
 
 /**
  * "Find my level" warm-up. Climbs the levels in order, 2 problems each (2 more if she gets
@@ -33,6 +34,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
     queue.push(...fs);
   };
 
+  const w = words();
   const screen = h('div', { class: 'screen narrow' });
   root.append(screen);
 
@@ -41,9 +43,9 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
       h(
         'section',
         { class: 'card results' },
-        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '🚀'),
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('warmup')),
         h('h1', null, 'Warm-up time!'),
-        h('p', { class: 'results-line' }, `Let's see how high your rocket can fly, ${p.name}.`),
+        h('p', { class: 'results-line' }, w.warmupLine(p.name)),
         h('p', { class: 'muted' }, "Answer each one as quick as you can. If you don't know one, tap Skip."),
         h('div', { class: 'stack' }, h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: start }, 'Start')),
       ),
@@ -52,7 +54,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
 
   // ---------- play ----------
   const levelLabel = h('span', { class: 'pill' });
-  const rocket = h('span', { class: 'climb-rocket', 'aria-hidden': 'true' }, '🚀');
+  const rocket = h('span', { class: 'climb-rocket', 'aria-hidden': 'true' }, w.climbIcon);
   const climb = h(
     'div',
     { class: 'climb', role: 'progressbar', 'aria-valuemin': '1', 'aria-valuemax': String(levels.length) },
@@ -159,8 +161,8 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
         h(
           'section',
           { class: 'card results' },
-          h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '🚀'),
-          h('h1', null, all ? 'Wow, you know them all!' : 'Your rocket starts at'),
+          h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('warmup')),
+          h('h1', null, all ? 'Wow, you know them all!' : w.placedTitle),
           h('p', { class: 'placed-level' }, `Level ${index + 1}: ${level.name}`),
           h('p', { class: 'muted' }, level.tip),
           right > 0 ? h('p', { class: 'results-line' }, `${right} of ${answers.length} warm-up problems right`) : null,

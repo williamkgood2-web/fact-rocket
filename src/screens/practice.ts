@@ -5,7 +5,8 @@ import { factSolved } from '../skills';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applyPractice, levelById, openFacts } from '../store';
-import { answerEntry, autoSpeak, hintVisual, newStickersView, numPad, problemView, speakButton } from '../widgets';
+import { answerEntry, autoSpeak, foeView, hintVisual, newStickersView, numPad, problemView, speakButton } from '../widgets';
+import { artFor, words } from '../theme';
 
 const ROUND = 10;
 
@@ -23,6 +24,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     app.go({ name: 'home' });
     return;
   }
+  const w = words();
   const firstTries: AnswerResult[] = [];
   let i = 0;
   let tries = 0;
@@ -38,6 +40,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
   const speakBtn = speakButton(() => qs[i] ?? null);
+  const foe = foeView();
   const hintBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: showHint }, '💡 Show me');
   const pad = numPad({
     onDigit: (d) => !locked && entry.digit(d),
@@ -47,7 +50,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   const body = h(
     'main',
     { class: 'play-body' },
-    h('div', { class: 'problem-wrap' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint, hintBtn),
+    h('div', { class: 'problem-wrap' }, foe.el, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint, hintBtn),
     pad.el,
   );
 
@@ -59,7 +62,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
         'header',
         { class: 'play-top' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop practice', onclick: () => app.go({ name: 'home' }) }, '✕'),
-        h('div', { class: 'play-title' }, s.review ? '🛠️ Fix-it review' : `Practice · Level ${index + 1} · ${level.name}`),
+        h('div', { class: 'play-title' }, s.review ? `${w.fixIcon} ${w.fixLabel}` : `Practice · Level ${index + 1} · ${level.name}`),
         counter,
       ),
       body,
@@ -76,6 +79,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     msg.className = 'msg';
     hint.replaceChildren();
     hintBtn.hidden = false;
+    foe.spawn();
     shownAt = performance.now();
     autoSpeak(p.settings.readAloud, qs[i]);
   }
@@ -100,7 +104,8 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
       if (tries === 0 && !hinted) firstTryRight++;
       sfx.good();
       prob.flash('good');
-      msg.textContent = ['Yes!', 'Great job!', 'You got it!', 'Super!'][i % 4];
+      foe.defeat();
+      msg.textContent = w.praise[i % w.praise.length];
       msg.className = 'msg good-text';
       locked = true;
       timeouts.push(
@@ -114,6 +119,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     } else {
       sfx.oops();
       prob.flash('bad');
+      foe.taunt();
       tries++;
       entry.clear();
       showHint();
@@ -134,7 +140,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
       h(
         'div',
         { class: 'card results' },
-        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, '⭐'),
+        h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('practice')),
         h('h1', null, s.review ? 'Review done!' : 'Nice practice!'),
         h('p', { class: 'results-line' }, `${firstTryRight} of ${qs.length} right on the first try`),
         starsView(stars, 3, 'huge'),
@@ -145,7 +151,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
           !s.review || moreToFix
             ? h('button', { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id, review: s.review }) }, s.review ? 'Review again' : 'Practice again')
             : h('p', { class: 'badge good' }, '✨ Nothing left to fix right now!'),
-          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) }, '⏱️ Take the timed test'),
+          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) }, w.takeTest),
           h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '🏠 Home'),
         ),
       ),

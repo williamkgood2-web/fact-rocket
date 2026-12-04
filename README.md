@@ -27,6 +27,8 @@ Paths are relative, so it works from any folder or subpath.
 | File | What it does |
 | --- | --- |
 | `src/skills.ts` | The curriculum: tracks → levels → facts. **Add new skills here.** |
+| `src/theme.ts` | Looks (Demon Hunter, Rocket): the words and icons for each. Colors are in `src/theme-hunter.css`. |
+| `src/art.ts` | Drawings for the Demon Hunter look (the emblem and the demons), as inline SVG. |
 | `src/engine.ts` | Pure logic: building tests, scoring, fact stats, streaks (tested in `engine.test.ts`). |
 | `src/store.ts` | Saved data (localStorage), players, unlocking levels. |
 | `src/widgets.ts` | Number pad, problem display, ten-frame hints. |
@@ -38,6 +40,13 @@ Paths are relative, so it works from any folder or subpath.
 Add a `Track` to `TRACKS` in `src/skills.ts` with its own levels (each level is a name, a tip,
 and a list of facts). Multiplication or missing-number problems need a new `Op` and a matching
 `factText` / hint; everything else (tests, scoring, practice, fact stats) works per fact key.
+
+## Looks
+
+Each player has a look, picked on the welcome screen or under Grown-ups → Timed test rules → Look.
+**Demon Hunter** (the default) is a neon night-time stage: demons in practice get zapped by right answers,
+the timed test is a "Demon battle" with a golden shield bar, and stickers become K-pop photocards.
+**Rocket** is the original bright purple look. Progress is the same either way; only the look changes.
 
 ## Data
 

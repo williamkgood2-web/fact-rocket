@@ -1,4 +1,5 @@
 /** Tiny DOM helpers: h() builds elements, plus a few shared bits of UI. */
+import { words } from './theme';
 
 export type Child = Node | string | number | null | undefined | false | Child[];
 type Props = Record<string, unknown>;
@@ -73,7 +74,7 @@ export function confirmBox(
 }
 
 export function confetti(root: HTMLElement): void {
-  const colors = ['#5B3FD9', '#FF8A3D', '#22A45D', '#F5A524', '#E5484D', '#3BA3F5'];
+  const colors = words().confetti;
   const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
   for (let i = 0; i < 60; i++) {
     const piece = h('span');

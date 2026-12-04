@@ -4,6 +4,7 @@ import { buildTest, dayKey, scoreTest, type AnswerResult } from '../engine';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applyTestResult, levelById } from '../store';
+import { words } from '../theme';
 import { answerEntry, numPad, problemView } from '../widgets';
 
 /** The worksheet-style timed test. No right/wrong feedback until the end, like paper. */
@@ -32,7 +33,7 @@ export const testScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     onGo: submit,
   });
   const countNum = h('div', { class: 'countdown-num' }, '3');
-  const countdown = h('div', { class: 'countdown', 'aria-live': 'assertive' }, h('p', null, 'Get ready!'), countNum);
+  const countdown = h('div', { class: 'countdown', 'aria-live': 'assertive' }, h('p', null, words().ready), countNum);
 
   root.append(
     h(
@@ -53,7 +54,7 @@ export const testScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   );
 
   // 3, 2, 1, Go!
-  const steps = ['3', '2', '1', 'Go!'];
+  const steps = ['3', '2', '1', words().go];
   steps.forEach((label, n) =>
     timeouts.push(
       window.setTimeout(() => {

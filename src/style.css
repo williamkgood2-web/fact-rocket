@@ -16,6 +16,18 @@
   --warn: #e69a12;
   --warn-bg: #fff1d6;
   --new: #e2def0;
+  /* Text on colored buttons and tinted backgrounds. */
+  --on-primary: #fff;
+  --on-accent: #fff;
+  --primary-ink: var(--primary-dark);
+  --warn-ink: #8a5300;
+  --warn-line: #f2d39a;
+  --go: var(--good);
+  --go-dark: #157340;
+  --on-go: #fff;
+  --star: #ffb400;
+  --input-bg: #fff;
+  --countdown-bg: rgba(91, 63, 217, 0.94);
   --radius: 20px;
   --pad: max(16px, env(safe-area-inset-left));
   font-family: 'Nunito Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
@@ -183,7 +195,7 @@ select:focus-visible {
 
 .btn-primary {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   box-shadow: 0 4px 0 var(--primary-dark);
 }
 
@@ -193,7 +205,7 @@ select:focus-visible {
 
 .btn-accent {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 0 var(--accent-dark);
 }
 
@@ -272,7 +284,7 @@ select:focus-visible {
   padding: 12px 14px;
   border: 2px solid var(--line);
   border-radius: 14px;
-  background: #fff;
+  background: var(--input-bg);
   color: var(--ink);
   width: 100%;
 }
@@ -401,7 +413,7 @@ select:focus-visible {
 
 .streak {
   background: var(--warn-bg);
-  color: #8a5300;
+  color: var(--warn-ink);
   font-weight: 800;
   padding: 8px 12px;
   border-radius: 999px;
@@ -456,7 +468,7 @@ select:focus-visible {
 }
 
 .stars .on {
-  color: #ffb400;
+  color: var(--star);
 }
 
 .stars.big {
@@ -710,14 +722,14 @@ select:focus-visible {
 }
 
 .key-go {
-  background: var(--good);
-  color: #fff;
-  box-shadow: 0 4px 0 #157340;
+  background: var(--go);
+  color: var(--on-go);
+  box-shadow: 0 4px 0 var(--go-dark);
   font-size: clamp(22px, 3.8dvh, 30px);
 }
 
 .key-go:active {
-  box-shadow: 0 1px 0 #157340;
+  box-shadow: 0 1px 0 var(--go-dark);
 }
 
 /* Tablets and laptops sideways: problem on the left, pad on the right. */
@@ -759,7 +771,7 @@ select:focus-visible {
 .countdown {
   position: fixed;
   inset: 0;
-  background: rgba(91, 63, 217, 0.94);
+  background: var(--countdown-bg);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -885,12 +897,12 @@ select:focus-visible {
 
 .badge.good {
   background: var(--warn-bg);
-  color: #8a5300;
+  color: var(--warn-ink);
 }
 
 .badge.unlock {
   background: var(--primary-soft);
-  color: var(--primary-dark);
+  color: var(--primary-ink);
 }
 
 .missed {
@@ -990,7 +1002,7 @@ select:focus-visible {
 .chip.on {
   border-color: var(--primary);
   background: var(--primary-soft);
-  color: var(--primary-dark);
+  color: var(--primary-ink);
 }
 
 .chip.add {
@@ -1199,7 +1211,7 @@ select:focus-visible {
 .placed-level {
   font-size: clamp(24px, 6vw, 32px);
   font-weight: 900;
-  color: var(--primary-dark);
+  color: var(--primary-ink);
 }
 
 .skipped-tag {
@@ -1212,8 +1224,8 @@ select:focus-visible {
 
 .btn-fix {
   background: var(--warn-bg);
-  color: #8a5300;
-  box-shadow: 0 4px 0 #f2d39a;
+  color: var(--warn-ink);
+  box-shadow: 0 4px 0 var(--warn-line);
 }
 
 .home-grid {
@@ -1339,7 +1351,7 @@ select:focus-visible {
 .new-stickers-title {
   font-weight: 900;
   font-size: 18px;
-  color: #8a5300;
+  color: var(--warn-ink);
   margin-bottom: 8px;
 }
 
@@ -1516,7 +1528,7 @@ select:focus-visible {
 
 .fact-chip.s-slow {
   background: var(--warn-bg);
-  color: #8a5300;
+  color: var(--warn-ink);
 }
 
 /* ---------- printable worksheet ---------- */

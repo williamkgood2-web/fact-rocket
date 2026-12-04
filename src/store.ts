@@ -1,6 +1,7 @@
 /** Saved data: players, settings and progress, kept in this browser's localStorage. */
 import { bumpStreak, recordAnswer, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
 import { DEFAULT_TRACK, TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
+import { DEFAULT_THEME, isTheme, type ThemeId } from './theme';
 
 export interface Settings {
   questionCount: number;
@@ -10,6 +11,8 @@ export interface Settings {
   sound: boolean;
   /** Read problems aloud in the untimed modes. */
   readAloud: boolean;
+  /** The look: colors, words and pictures. */
+  theme: ThemeId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slowSeconds: 3,
   sound: true,
   readAloud: false,
+  theme: DEFAULT_THEME,
 };
 
 export interface TestRecord {
@@ -69,9 +73,9 @@ const HISTORY_LIMIT = 500;
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function newProfile(name: string, avatar: string, startIndex = 0): Profile {
+export function newProfile(name: string, avatar: string, startIndex = 0, theme: ThemeId = DEFAULT_THEME): Profile {
   const trackId = DEFAULT_TRACK;
-  return normalizeProfile({ id: uid(), name, avatar, trackId, unlocked: { [trackId]: startIndex } });
+  return normalizeProfile({ id: uid(), name, avatar, trackId, unlocked: { [trackId]: startIndex }, settings: { ...DEFAULT_SETTINGS, theme } });
 }
 
 /** Fills in anything missing so older saves keep working as the app grows. */
@@ -79,11 +83,13 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
   const trackId = p.trackId && TRACKS.some((t) => t.id === p.trackId) ? p.trackId : DEFAULT_TRACK;
   const tracks = (p.tracks ?? []).filter((id) => TRACKS.some((t) => t.id === id));
   if (!tracks.includes(trackId)) tracks.unshift(trackId);
+  const settings = { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) };
+  if (!isTheme(settings.theme)) settings.theme = DEFAULT_THEME;
   return {
     id: p.id ?? uid(),
     name: p.name ?? 'Player',
     avatar: p.avatar ?? AVATARS[0],
-    settings: { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) },
+    settings,
     trackId,
     tracks,
     unlocked: p.unlocked ?? { [trackId]: 0 },

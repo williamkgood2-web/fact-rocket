@@ -1,9 +1,11 @@
 /** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints. */
+import { demon, DEMON_VARIANTS } from './art';
 import { h, pulse } from './dom';
 import { blocksPlan, takeAwayDots } from './engine';
 import { canSpeak, speak } from './speech';
-import type { Sticker } from './stickers';
+import { stickerLook, type Sticker } from './stickers';
 import { factSpeech, factText, type Fact } from './skills';
+import { theme, words } from './theme';
 
 export interface NumPad {
   el: HTMLElement;
@@ -243,16 +245,78 @@ export function autoSpeak(on: boolean, f: Fact): void {
 /** "New sticker!" banner for finish screens. */
 export function newStickersView(stickers: Sticker[]): HTMLElement | null {
   if (!stickers.length) return null;
+  const w = words();
   return h(
     'div',
     { class: 'new-stickers' },
-    h('p', { class: 'new-stickers-title' }, stickers.length === 1 ? 'New sticker!' : `${stickers.length} new stickers!`),
+    h('p', { class: 'new-stickers-title' }, stickers.length === 1 ? `New ${w.sticker}!` : `${stickers.length} new ${w.stickers}!`),
     h(
       'div',
       { class: 'new-stickers-row' },
-      stickers.map((s) =>
-        h('div', { class: 'sticker earned pop-in' }, h('span', { class: 'sticker-emoji', 'aria-hidden': 'true' }, s.emoji), h('span', { class: 'sticker-name' }, s.name)),
-      ),
+      stickers.map((s) => {
+        const look = stickerLook(s);
+        return h('div', { class: 'sticker earned pop-in' }, h('span', { class: 'sticker-emoji', 'aria-hidden': 'true' }, look.emoji), h('span', { class: 'sticker-name' }, look.name));
+      }),
     ),
   );
+}
+
+export interface Foe {
+  el: HTMLElement;
+  /** A new demon pops in (call when a problem is shown). */
+  spawn(): void;
+  /** Right answer: the demon gets zapped and sparkles away. */
+  defeat(): void;
+  /** Wrong answer: the demon wiggles and giggles. */
+  taunt(): void;
+}
+
+/**
+ * A little demon in the corner of the problem card, in the Demon Hunter look only.
+ * Each right answer zaps it; a new one (in a new color) appears with the next problem.
+ */
+export function foeView(): Foe {
+  const el = h('div', { class: 'foe', 'aria-hidden': 'true' });
+  if (theme() !== 'hunter') {
+    el.hidden = true;
+    return { el, spawn() {}, defeat() {}, taunt() {} };
+  }
+  let n = Math.floor(Math.random() * DEMON_VARIANTS);
+  return {
+    el,
+    spawn() {
+      n = (n + 1) % DEMON_VARIANTS;
+      // A zapped demon finishes sparkling away on its own while the new one pops in.
+      el.querySelectorAll('.demon:not(.zapped)').forEach((x) => x.remove());
+      const d = h('div', { class: `demon v${n}` });
+      d.append(demon());
+      el.append(d);
+      pulse(d, 'spawn');
+    },
+    defeat() {
+      const d = el.querySelector<HTMLElement>('.demon');
+      if (!d || d.classList.contains('zapped')) return;
+      d.classList.remove('spawn', 'taunt');
+      d.classList.add('zapped');
+      const burst = h(
+        'div',
+        { class: 'zap' },
+        h('span', { class: 'slash' }),
+        Array.from({ length: 8 }, (_, i) => {
+          const spark = h('span', { class: 'spark' }, '✦');
+          spark.style.setProperty('--a', `${i * 45 + 20}deg`);
+          return spark;
+        }),
+      );
+      el.append(burst);
+      window.setTimeout(() => {
+        d.remove();
+        burst.remove();
+      }, 650);
+    },
+    taunt() {
+      const d = el.querySelector<HTMLElement>('.demon');
+      if (d) pulse(d, 'taunt');
+    },
+  };
 }

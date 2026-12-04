@@ -3,6 +3,8 @@ import { fmtTime, h, starsView } from '../dom';
 import { currentStreak, dayKey, weakFacts } from '../engine';
 import { STICKERS } from '../stickers';
 import { activeLevel, openFacts, trackOf } from '../store';
+import { demon } from '../art';
+import { theme, words } from '../theme';
 
 export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const p = app.profile;
@@ -15,6 +17,9 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const weak = weakFacts(openFacts(p), p.facts, st.slowSeconds * 1000);
   const sprintBest = p.sprintBest[level.id] ?? null;
   const stickerCount = STICKERS.filter((x) => p.stickers[x.id]).length;
+  const w = words();
+  // Demon Hunter look: a little demon peeks over the level card.
+  const peeker = theme() === 'hunter' ? h('div', { class: 'peeker', 'aria-hidden': 'true' }, h('div', { class: 'demon v0' }, demon())) : null;
 
   root.append(
     h(
@@ -55,6 +60,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
       h(
         'section',
         { class: 'card level-card' },
+        peeker,
         h('p', { class: 'eyebrow' }, `Level ${index + 1} of ${total} · ${level.group}`),
         h('h1', { class: 'level-name' }, level.name),
         h('p', { class: 'tip' }, level.tip),
@@ -71,21 +77,21 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
         h(
           'button',
           { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) },
-          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '⏱️'),
-          'Timed test',
+          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.testIcon),
+          w.testLabel,
         ),
         h(
           'button',
           { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id }) },
-          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '💡'),
+          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.practiceIcon),
           'Practice',
         ),
         weak.length
           ? h(
               'button',
               { class: 'btn btn-fix', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id, review: true }) },
-              h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '🛠️'),
-              `Fix-it review · ${weak.length} fact${weak.length === 1 ? '' : 's'}`,
+              h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.fixIcon),
+              `${w.fixLabel} · ${weak.length} fact${weak.length === 1 ? '' : 's'}`,
             )
           : null,
         h(
@@ -94,19 +100,19 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
           h(
             'button',
             { class: 'btn', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '⚡'),
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.sprintIcon),
             h('span', { class: 'btn-text' }, 'Beat my score', sprintBest != null ? h('small', null, `Best: ${sprintBest}`) : null),
           ),
           h(
             'button',
             { class: 'btn', type: 'button', onclick: () => app.go({ name: 'stickers' }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '📒'),
-            h('span', { class: 'btn-text' }, 'My stickers', h('small', null, `${stickerCount} of ${STICKERS.length}`)),
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.stickersIcon),
+            h('span', { class: 'btn-text' }, `My ${w.stickers}`, h('small', null, `${stickerCount} of ${STICKERS.length}`)),
           ),
           h(
             'button',
             { class: 'btn', type: 'button', onclick: () => app.go({ name: 'levels' }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, '🗺️'),
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.levelsIcon),
             h('span', { class: 'btn-text' }, 'All levels'),
           ),
         ),
