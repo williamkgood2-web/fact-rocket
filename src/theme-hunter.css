@@ -163,7 +163,7 @@
 
 [data-theme='hunter'] .level-card {
   position: relative;
-  margin-top: 26px;
+  margin-top: 72px;
   border-color: rgb(255 92 180 / 0.45);
   box-shadow: 0 4px 0 var(--edge), 0 0 36px rgb(240 40 143 / 0.28);
 }
@@ -287,6 +287,147 @@
 [data-theme='hunter'] .new-stickers {
   background: rgb(255 210 63 / 0.1);
   box-shadow: inset 0 0 0 1px rgb(255 210 63 / 0.35);
+}
+
+/* ---------- the hunter buddy ---------- */
+
+.hero-girl {
+  display: block;
+  overflow: visible;
+  filter: drop-shadow(0 0 14px rgb(255 92 180 / 0.35));
+}
+
+.hero-girl :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up),
+.hero-girl.pose-cheer :is(.hg-eyes-cool, .hg-mouth-cool, .hg-arm-l) {
+  display: none;
+}
+
+.hero-girl.pose-cheer :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up) {
+  display: inline;
+}
+
+.results-icon .hero-girl {
+  height: 150px;
+  width: auto;
+  margin: 0 auto;
+}
+
+.results-icon .hero-girl.pose-cheer {
+  animation: hop 1.4s ease-in-out infinite;
+}
+
+.hero-icon .hero-girl {
+  height: 170px;
+  width: auto;
+  margin: 0 auto;
+}
+
+.countdown .hero-girl {
+  height: min(24dvh, 190px);
+  width: auto;
+  margin-bottom: 6px;
+  animation: float 3.2s ease-in-out infinite;
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-8px);
+  }
+  60% {
+    transform: translateY(-2px);
+  }
+}
+
+/* Home: she peeks over the level card (hiding behind it) and says hi. */
+.buddy {
+  position: absolute;
+  left: 6px;
+  top: -80px;
+  width: 88px;
+  z-index: -1;
+}
+
+.buddy .hero-girl {
+  width: 100%;
+  height: auto;
+}
+
+.level-card .bubble {
+  position: absolute;
+  left: 100px;
+  bottom: calc(100% + 10px);
+  max-width: min(300px, calc(100% - 200px));
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1d0a40;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow: 0 0 18px rgb(255 92 180 / 0.4);
+}
+
+.level-card .bubble::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  bottom: 10px;
+  border-style: solid;
+  border-width: 7px 8px 7px 0;
+  border-color: transparent #fff transparent transparent;
+}
+
+/* Practice: she pops up in the bottom corner to cheer each zapped demon. */
+.foe-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ally {
+  position: absolute;
+  left: 4px;
+  bottom: 0;
+  height: clamp(90px, 17dvh, 150px);
+  aspect-ratio: 140 / 180;
+  opacity: 0;
+  transform-origin: bottom center;
+}
+
+.ally .hero-girl {
+  width: 100%;
+  height: 100%;
+}
+
+.ally.show {
+  animation: ally-pop 1s ease-out both;
+}
+
+@keyframes ally-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.8);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(0) scale(1.06);
+  }
+  30%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
 }
 
 /* ---------- the hunters' emblem ---------- */
@@ -621,6 +762,8 @@
 @media (prefers-reduced-motion: reduce) {
   .emblem,
   .em-spark,
+  .results-icon .hero-girl.pose-cheer,
+  .countdown .hero-girl,
   .demon svg,
   .peeker .demon svg,
   [data-theme='hunter'] .sticker.earned::after {
@@ -629,6 +772,19 @@
   .demon.spawn,
   .demon.taunt {
     animation: none;
+  }
+  .ally.show {
+    animation: ally-fade 1s linear both;
+  }
+  @keyframes ally-fade {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    15%,
+    80% {
+      opacity: 1;
+    }
   }
   .demon.zapped {
     animation: demon-zapped 0.3s linear forwards;

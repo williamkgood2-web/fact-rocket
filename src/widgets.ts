@@ -1,5 +1,5 @@
 /** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints. */
-import { demon, DEMON_VARIANTS } from './art';
+import { demon, DEMON_VARIANTS, heroGirl } from './art';
 import { h, pulse } from './dom';
 import { blocksPlan, takeAwayDots } from './engine';
 import { canSpeak, speak } from './speech';
@@ -274,27 +274,33 @@ export interface Foe {
 /**
  * A little demon in the corner of the problem card, in the Demon Hunter look only.
  * Each right answer zaps it; a new one (in a new color) appears with the next problem.
+ * With ally, the hunter buddy also pops up in the bottom corner to cheer each zap.
  */
-export function foeView(): Foe {
-  const el = h('div', { class: 'foe', 'aria-hidden': 'true' });
+export function foeView(o: { ally?: boolean } = {}): Foe {
+  const el = h('div', { class: 'foe-layer', 'aria-hidden': 'true' });
   if (theme() !== 'hunter') {
     el.hidden = true;
     return { el, spawn() {}, defeat() {}, taunt() {} };
   }
+  const spot = h('div', { class: 'foe' });
+  const ally = o.ally ? h('div', { class: 'ally' }, heroGirl('cheer')) : null;
+  el.append(spot);
+  if (ally) el.append(ally);
   let n = Math.floor(Math.random() * DEMON_VARIANTS);
   return {
     el,
     spawn() {
       n = (n + 1) % DEMON_VARIANTS;
       // A zapped demon finishes sparkling away on its own while the new one pops in.
-      el.querySelectorAll('.demon:not(.zapped)').forEach((x) => x.remove());
+      spot.querySelectorAll('.demon:not(.zapped)').forEach((x) => x.remove());
       const d = h('div', { class: `demon v${n}` });
       d.append(demon());
-      el.append(d);
+      spot.append(d);
       pulse(d, 'spawn');
     },
     defeat() {
-      const d = el.querySelector<HTMLElement>('.demon');
+      if (ally) pulse(ally, 'show');
+      const d = spot.querySelector<HTMLElement>('.demon');
       if (!d || d.classList.contains('zapped')) return;
       d.classList.remove('spawn', 'taunt');
       d.classList.add('zapped');
@@ -308,14 +314,14 @@ export function foeView(): Foe {
           return spark;
         }),
       );
-      el.append(burst);
+      spot.append(burst);
       window.setTimeout(() => {
         d.remove();
         burst.remove();
       }, 650);
     },
     taunt() {
-      const d = el.querySelector<HTMLElement>('.demon');
+      const d = spot.querySelector<HTMLElement>('.demon');
       if (d) pulse(d, 'taunt');
     },
   };

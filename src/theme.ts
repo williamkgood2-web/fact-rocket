@@ -3,7 +3,7 @@
  * A look is a color set (the [data-theme] rules in the CSS) plus the words, icons and
  * pictures below. "rocket" is the app's original look; "hunter" is the Demon Hunter look.
  */
-import { emblem } from './art';
+import { emblem, heroGirl } from './art';
 import { setSoundStyle } from './sound';
 
 export type ThemeId = 'hunter' | 'rocket';
@@ -106,7 +106,7 @@ const HUNTER: Words = {
   warmupLine: (name) => `Show us your hunter moves, ${name}! Let's find your level.`,
   placedTitle: 'Your hunt starts at',
   climbIcon: '🌟',
-  art: { welcome: 'emblem', warmup: 'emblem', pass: 'emblem', try: '💪', practice: '🎤', fixed: '🛡️', sprint: '💥', record: 'emblem' },
+  art: { welcome: 'hero-cheer', warmup: 'hero-cool', pass: 'hero-cheer', try: 'hero-cool', practice: 'hero-cheer', fixed: 'emblem', sprint: 'hero-cool', record: 'emblem' },
   confetti: ['#FF4FAE', '#4FE3FF', '#FFD23F', '#A77BFF', '#FFFFFF', '#FF8FD0'],
   barColor: '#12082A',
 };
@@ -129,5 +129,12 @@ export const words = (): Words => WORDS[current];
 /** The big picture for a finish card or welcome screen, in the current look. */
 export function artFor(kind: Art): Node {
   const a = WORDS[current].art[kind];
-  return a === 'emblem' ? emblem() : document.createTextNode(a);
+  if (a === 'emblem') return emblem();
+  if (a === 'hero-cool' || a === 'hero-cheer') return heroGirl(a === 'hero-cool' ? 'cool' : 'cheer');
+  return document.createTextNode(a);
+}
+
+/** The hunter buddy for the 3-2-1 countdown (Demon Hunter look only). */
+export function countdownArt(): Node | null {
+  return current === 'hunter' ? heroGirl('cool') : null;
 }

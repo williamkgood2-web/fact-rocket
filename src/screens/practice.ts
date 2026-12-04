@@ -40,7 +40,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
   const speakBtn = speakButton(() => qs[i] ?? null);
-  const foe = foeView();
+  const foe = foeView({ ally: true });
   const hintBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: showHint }, '💡 Show me');
   const pad = numPad({
     onDigit: (d) => !locked && entry.digit(d),

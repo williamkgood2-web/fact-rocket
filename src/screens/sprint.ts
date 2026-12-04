@@ -6,7 +6,7 @@ import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { applySprint, levelById, SPRINT_SECONDS } from '../store';
 import { answerEntry, foeView, newStickersView, numPad, problemView } from '../widgets';
-import { artFor, words } from '../theme';
+import { artFor, countdownArt, words } from '../theme';
 
 /**
  * Beat my score: as many right as she can in 60 seconds, against her own best for the level.
@@ -43,6 +43,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const countdown = h(
     'div',
     { class: 'countdown', 'aria-live': 'assertive' },
+    countdownArt(),
     h('p', null, best != null ? `Beat ${best}!` : w.ready),
     countNum,
   );

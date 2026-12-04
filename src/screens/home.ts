@@ -3,7 +3,7 @@ import { fmtTime, h, starsView } from '../dom';
 import { currentStreak, dayKey, weakFacts } from '../engine';
 import { STICKERS } from '../stickers';
 import { activeLevel, openFacts, trackOf } from '../store';
-import { demon } from '../art';
+import { demon, heroGirl } from '../art';
 import { theme, words } from '../theme';
 
 export const homeScreen: ScreenFn<unknown> = (root, app) => {
@@ -18,8 +18,22 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const sprintBest = p.sprintBest[level.id] ?? null;
   const stickerCount = STICKERS.filter((x) => p.stickers[x.id]).length;
   const w = words();
-  // Demon Hunter look: a little demon peeks over the level card.
-  const peeker = theme() === 'hunter' ? h('div', { class: 'peeker', 'aria-hidden': 'true' }, h('div', { class: 'demon v0' }, demon())) : null;
+  // Demon Hunter look: the hunter buddy says hi over the level card, and a demon peeks from the other side.
+  const hunter = theme() === 'hunter';
+  const line = !hunter
+    ? ''
+    : weak.length
+      ? `A few cracks in the shield, ${p.name}. Let's fix them!`
+      : streak >= 2
+        ? `${streak} days in a row, ${p.name}! You're on fire!`
+        : [`Hi ${p.name}! Let's zap some demons!`, `Ready to hunt, ${p.name}?`, 'Practice makes golden!', `Show those demons, ${p.name}!`][new Date().getDate() % 4];
+  const peekers = hunter
+    ? [
+        h('div', { class: 'buddy', 'aria-hidden': 'true' }, heroGirl('cool')),
+        h('p', { class: 'bubble' }, line),
+        h('div', { class: 'peeker', 'aria-hidden': 'true' }, h('div', { class: 'demon v0' }, demon())),
+      ]
+    : null;
 
   root.append(
     h(
@@ -60,7 +74,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
       h(
         'section',
         { class: 'card level-card' },
-        peeker,
+        peekers,
         h('p', { class: 'eyebrow' }, `Level ${index + 1} of ${total} · ${level.group}`),
         h('h1', { class: 'level-name' }, level.name),
         h('p', { class: 'tip' }, level.tip),

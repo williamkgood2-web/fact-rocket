@@ -23,7 +23,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     onGo: check,
   });
   const speakBtn = speakButton(() => s.facts[i] ?? null);
-  const foe = foeView();
+  const foe = foeView({ ally: true });
   const body = h(
     'main',
     { class: 'play-body' },
