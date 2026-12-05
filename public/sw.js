@@ -34,12 +34,17 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
   // Pages: try the network for updates, fall back to the cached app when offline.
+  // no-cache: always ask the server whether the page changed. Otherwise the browser may reuse the
+  // old page for up to 10 minutes after an update (GitHub Pages lets it), and the update doesn't show.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
+        .catch(() => fetch(req))
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put('./', copy));
+          }
           return res;
         })
         .catch(() => caches.match('./', { ignoreVary: true })),
