@@ -37,10 +37,11 @@ Paths are relative, so it works from any folder or subpath.
 
 ### Subtraction families
 
-The **Families** skill set mirrors the school's timed subtraction sheets ("−(9 to 11) Families"):
-each level is every take-away that starts with three numbers in a row, and each level moves up by one
-(9 to 11, 10 to 12, … 18 to 20). Turn it on under Grown-ups → Skills and level. The school sheets are
-20 problems in 2 minutes, so set Problems to 20 there (the time limit is already 2:00).
+The main path (Within 20) goes through the school's timed subtraction sheets ("−(9 to 11) Families")
+as stepping stones between Subtract within 10 and the Subtraction mix: each level is every take-away
+that starts with three numbers in a row, and each level moves up by one (9 to 11, 10 to 12, … 18 to 20).
+The school sheets are 20 problems in 2 minutes; saves from before this change were set to that (and to
+purple under 4 seconds) once, when the update first loaded.
 
 ### Adding a new skill set later
 

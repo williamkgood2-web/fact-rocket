@@ -20,7 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   questionCount: 30,
   timeSeconds: 120,
   maxMisses: 2,
-  slowSeconds: 3,
+  slowSeconds: 4,
   sound: true,
   readAloud: false,
   theme: DEFAULT_THEME,
@@ -62,7 +62,7 @@ export interface Profile {
 }
 
 export interface AppData {
-  version: 1;
+  version: 2;
   profiles: Profile[];
   activeId: string | null;
 }
@@ -106,22 +106,58 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
   };
 }
 
+/** Within 20 as it was in version 1 saves, which keep her spot as an index into this list. */
+const WITHIN_20_V1 = [
+  ...['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((n) => `add-${n}`),
+  ...['01', '02', '03', '04', '05', '06', '07', '08', '09'].map((n) => `sub-${n}`),
+  'mix-01',
+];
+
+/**
+ * Version 2: the school's subtraction family sheets joined Within 20 in place of Subtract within 20,
+ * and every player gets the school-sheet settings (20 problems in 2:00, purple under 4 seconds).
+ */
+function upgradeToV2(p: Partial<Profile>): Partial<Profile> {
+  const levels = getTrack('within-20').levels;
+  const renamed = (id: string) => (id === 'sub-08' ? 'f-09' : id);
+  const newIndex = (oldIndex: number) => {
+    const id = WITHIN_20_V1[Math.max(0, Math.min(oldIndex, WITHIN_20_V1.length - 1))];
+    const i = levels.findIndex((l) => l.id === renamed(id));
+    return i >= 0 ? i : oldIndex;
+  };
+  const old = p.unlocked?.['within-20'];
+  return {
+    ...p,
+    unlocked: old == null ? p.unlocked : { ...p.unlocked, 'within-20': newIndex(old) },
+    selectedLevelId: p.selectedLevelId ? renamed(p.selectedLevelId) : p.selectedLevelId,
+    settings: { ...p.settings, slowSeconds: 4, questionCount: 20, timeSeconds: 120 } as Settings,
+  };
+}
+
+const DATA_VERSION = 2;
+
 export function parseData(text: string): AppData {
-  const raw = JSON.parse(text) as Partial<AppData>;
+  const raw = JSON.parse(text) as { version?: number; profiles?: Partial<Profile>[]; activeId?: string | null };
   if (!raw || !Array.isArray(raw.profiles)) throw new Error('Not a Fact Rocket backup');
-  const profiles = raw.profiles.map((p) => normalizeProfile(p));
+  const old = (raw.version ?? 1) < DATA_VERSION;
+  const profiles = raw.profiles.map((p) => normalizeProfile(old ? upgradeToV2(p) : p));
   const activeId = profiles.some((p) => p.id === raw.activeId) ? raw.activeId! : (profiles[0]?.id ?? null);
-  return { version: 1, profiles, activeId };
+  return { version: DATA_VERSION, profiles, activeId };
 }
 
 export function loadData(): AppData {
   try {
     const text = localStorage.getItem(KEY);
-    if (text) return parseData(text);
+    if (text) {
+      const d = parseData(text);
+      // Save an upgraded copy right away, so the upgrade happens once and not on every launch.
+      if ((JSON.parse(text).version ?? 1) < DATA_VERSION) saveData(d);
+      return d;
+    }
   } catch {
     /* fall through to a fresh start */
   }
-  return { version: 1, profiles: [], activeId: null };
+  return { version: DATA_VERSION, profiles: [], activeId: null };
 }
 
 export function saveData(d: AppData): void {

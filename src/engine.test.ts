@@ -280,12 +280,20 @@ describe('stickers', () => {
 });
 
 describe('subtraction families', () => {
-  const fam = getTrack('families').levels;
+  const fam = track.levels.filter((l) => l.id.startsWith('f-'));
 
   it('match the school sheets: 9 to 11, then up one starting number at a time to 18 to 20', () => {
     expect(fam.map((l) => l.name)).toEqual(
       [9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((n) => `−(${n} to ${n + 2}) Families`),
     );
+  });
+
+  it('are stepping stones in the main path, from Subtract within 10 to the Subtraction mix', () => {
+    const ids = track.levels.map((l) => l.id);
+    const at = ids.indexOf('sub-07');
+    expect(ids.slice(at, at + 12)).toEqual(['sub-07', ...fam.map((l) => l.id), 'sub-09']);
+    expect(ids).not.toContain('sub-08');
+    expect(ids[ids.length - 1]).toBe('mix-01');
   });
 
   it('the first sheet has every problem from her paper sheet, and only starts of 9, 10 and 11', () => {
@@ -299,9 +307,33 @@ describe('subtraction families', () => {
     }
   });
 
-  it('share progress with the same facts in Within 20', () => {
-    const within = new Set(track.levels.flatMap((l) => l.facts.map((f) => f.key)));
-    for (const l of fam) for (const f of l.facts) expect(within.has(f.key), f.key).toBe(true);
+  it('together cover every take-away from 9 to 20, like the old Subtract within 20 level', () => {
+    const covered = new Set(fam.flatMap((l) => l.facts.map((f) => f.key)));
+    const mix = track.levels.find((l) => l.id === 'sub-09')!.facts.filter((f) => f.a >= 9);
+    for (const f of mix) expect(covered.has(f.key), f.key).toBe(true);
+  });
+
+  it('older saves keep their spot and get the school-sheet settings, once', () => {
+    const idx = (id: string) => track.levels.findIndex((l) => l.id === id);
+    const save = (unlocked: number, selectedLevelId: string | null, version = 1) => {
+      const p = newProfile('Ava', '🦄');
+      return parseData(JSON.stringify({
+        version,
+        profiles: [{ ...p, unlocked: { 'within-20': unlocked }, selectedLevelId, settings: { ...p.settings, slowSeconds: 5, questionCount: 30 } }],
+        activeId: p.id,
+      })).profiles[0];
+    };
+    expect(save(12, 'sub-03').unlocked['within-20']).toBe(12); // before the change: same level
+    const atOld08 = save(17, 'sub-08'); // was on Subtract within 20: now the first family sheet
+    expect(atOld08.unlocked['within-20']).toBe(idx('f-09'));
+    expect(atOld08.selectedLevelId).toBe('f-09');
+    expect(save(18, null).unlocked['within-20']).toBe(idx('sub-09')); // past it: still on Subtraction mix
+    expect(save(19, null).unlocked['within-20']).toBe(idx('mix-01'));
+    const s = save(5, null).settings;
+    expect([s.slowSeconds, s.questionCount, s.timeSeconds]).toEqual([4, 20, 120]);
+    // Saves already upgraded keep what a grown-up picked.
+    const kept = save(idx('f-10'), null, 2);
+    expect([kept.unlocked['within-20'], kept.settings.slowSeconds, kept.settings.questionCount]).toEqual([idx('f-10'), 5, 30]);
   });
 });
 

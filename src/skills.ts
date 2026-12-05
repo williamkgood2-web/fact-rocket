@@ -133,14 +133,15 @@ const families = (keep: (a: number, b: number, c: number) => boolean, make: (a: 
 
 /**
  * A "−(9 to 11) Families" sheet like the ones from school: every take-away that starts with
- * lo, lo + 1 or lo + 2 (parts and answers 0–10). Each sheet moves up by one starting number.
+ * lo, lo + 1 or lo + 2 (parts and answers 0–10). Each sheet moves up by one starting number,
+ * so they are stepping stones from Subtract within 10 to the Subtraction mix.
  */
 function familySheet(lo: number): Level {
   const hi = lo + 2;
   const part = Math.ceil(hi / 2);
   return level(
     `f-${String(lo).padStart(2, '0')}`,
-    'Subtraction families',
+    'Subtraction',
     `−(${lo} to ${hi}) Families`,
     `Every take-away that starts with ${lo}, ${lo + 1} or ${hi}. Think addition: ${hi} − ${part} is "${part} plus what makes ${hi}?"`,
     subtractions((w) => w >= lo && w <= hi),
@@ -230,16 +231,11 @@ export const TRACKS: Track[] = [
       level('sub-05', 'Subtraction', 'Minus 10', 'Take 10 away from a teen number and the ones are left.', subtractions((_, p) => p === 10)),
       level('sub-06', 'Subtraction', 'Minus 9', 'Take 10 away, then add 1 back. 15 − 9 is 5 + 1.', subtractions((_, p) => p === 9)),
       level('sub-07', 'Subtraction', 'Subtract within 10', 'Think addition: 8 − 3 is "3 plus what makes 8?"', subtractions((w) => w <= 10)),
-      level('sub-08', 'Subtraction', 'Subtract within 20', 'Count up to 10, then on to the big number.', subtractions((w) => w > 10)),
+      // The school's family sheets, −(9 to 11) up to −(18 to 20), cover every take-away within 20.
+      ...nums(9, 18).map(familySheet),
       level('sub-09', 'Subtraction', 'Subtraction mix', 'Every subtraction fact within 20.', subtractions(() => true)),
       level('mix-01', 'Mixed', 'Add and subtract mix', 'Watch the sign! Plus or minus?', [...additions(() => true), ...subtractions(() => true)]),
     ],
-  },
-  {
-    id: 'families',
-    name: 'Subtraction families (like the school sheets)',
-    short: 'Families',
-    levels: nums(9, 18).map(familySheet),
   },
   {
     id: 'missing',
