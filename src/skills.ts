@@ -129,6 +129,24 @@ const families = (keep: (a: number, b: number, c: number) => boolean, make: (a: 
     .filter((f) => keep(f.a, f.b, f.answer))
     .map((f) => make(f.a, f.b, f.answer));
 
+// ---------- school-style subtraction families ----------
+
+/**
+ * A "−(9 to 11) Families" sheet like the ones from school: every take-away that starts with
+ * lo, lo + 1 or lo + 2 (parts and answers 0–10). Each sheet moves up by one starting number.
+ */
+function familySheet(lo: number): Level {
+  const hi = lo + 2;
+  const part = Math.ceil(hi / 2);
+  return level(
+    `f-${String(lo).padStart(2, '0')}`,
+    'Subtraction families',
+    `−(${lo} to ${hi}) Families`,
+    `Every take-away that starts with ${lo}, ${lo + 1} or ${hi}. Think addition: ${hi} − ${part} is "${part} plus what makes ${hi}?"`,
+    subtractions((w) => w >= lo && w <= hi),
+  );
+}
+
 // ---------- word problems within 20 ----------
 
 const NAMES = ['Leo', 'Ava', 'Sam', 'Maya', 'Noah', 'Zoe', 'Eli', 'Nora', 'Max', 'Ivy'];
@@ -216,6 +234,12 @@ export const TRACKS: Track[] = [
       level('sub-09', 'Subtraction', 'Subtraction mix', 'Every subtraction fact within 20.', subtractions(() => true)),
       level('mix-01', 'Mixed', 'Add and subtract mix', 'Watch the sign! Plus or minus?', [...additions(() => true), ...subtractions(() => true)]),
     ],
+  },
+  {
+    id: 'families',
+    name: 'Subtraction families (like the school sheets)',
+    short: 'Families',
+    levels: nums(9, 18).map(familySheet),
   },
   {
     id: 'missing',

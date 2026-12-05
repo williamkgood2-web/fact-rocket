@@ -235,7 +235,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
   const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   const on = (id: string) => p.tracks.includes(id);
   const addGrid = on('within-20') ? grid(range(0, 10), range(0, 10), '+', (a, b) => makeFact(a, '+', b)) : null;
-  const subGrid = on('within-20')
+  const subGrid = on('within-20') || on('families')
     ? grid(range(0, 20), range(0, 10), '−', (whole, part) => (part <= whole && whole - part <= 10 ? makeFact(whole, '-', part) : null))
     : null;
   const timesGrid = on('times') ? grid(range(0, 10), range(0, 10), '×', (a, b) => makeFact(a, '×', b)) : null;

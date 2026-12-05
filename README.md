@@ -35,6 +35,13 @@ Paths are relative, so it works from any folder or subpath.
 | `src/screens/` | One file per screen. |
 | `public/sw.js` | Offline cache. |
 
+### Subtraction families
+
+The **Families** skill set mirrors the school's timed subtraction sheets ("−(9 to 11) Families"):
+each level is every take-away that starts with three numbers in a row, and each level moves up by one
+(9 to 11, 10 to 12, … 18 to 20). Turn it on under Grown-ups → Skills and level. The school sheets are
+20 problems in 2 minutes, so set Problems to 20 there (the time limit is already 2:00).
+
 ### Adding a new skill set later
 
 Add a `Track` to `TRACKS` in `src/skills.ts` with its own levels (each level is a name, a tip,

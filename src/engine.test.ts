@@ -279,6 +279,32 @@ describe('stickers', () => {
   });
 });
 
+describe('subtraction families', () => {
+  const fam = getTrack('families').levels;
+
+  it('match the school sheets: 9 to 11, then up one starting number at a time to 18 to 20', () => {
+    expect(fam.map((l) => l.name)).toEqual(
+      [9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((n) => `−(${n} to ${n + 2}) Families`),
+    );
+  });
+
+  it('the first sheet has every problem from her paper sheet, and only starts of 9, 10 and 11', () => {
+    const keys = new Set(fam[0].facts.map((f) => f.key));
+    const paper = ['11-5', '10-4', '11-9', '9-8', '10-9', '10-8', '11-8', '9-6', '10-5', '11-7',
+      '9-9', '10-7', '11-6', '9-4', '9-2', '10-6', '11-1', '11-4'];
+    for (const k of paper) expect(keys.has(k), k).toBe(true);
+    for (const f of fam[0].facts) {
+      expect(f.op).toBe('-');
+      expect([9, 10, 11]).toContain(f.a);
+    }
+  });
+
+  it('share progress with the same facts in Within 20', () => {
+    const within = new Set(track.levels.flatMap((l) => l.facts.map((f) => f.key)));
+    for (const l of fam) for (const f of l.facts) expect(within.has(f.key), f.key).toBe(true);
+  });
+});
+
 describe('phase 3 skill sets', () => {
   const all = TRACKS.flatMap((t) => t.levels);
 
