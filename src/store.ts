@@ -81,13 +81,13 @@ export interface Profile {
   welcome?: number;
   /** Shop items she owns: item id → when she got it. */
   owned: Record<string, string>;
-  /** What her hunter (or rocket) has on: slot → item id. */
+  /** What her hunter (or rocket) has on: slot → the item's value ("hair" → "galaxy"). See shop.ts. */
   wearing: Record<string, string>;
   /** Today's quests and gift. */
   daily: Daily | null;
   /** Most foes zapped in one Rush, per level. */
   rushBest: Record<string, number>;
-  /** Lifetime tallies for photocards: zaps, combo (longest), golden, gifts, bought. */
+  /** Lifetime tallies for photocards and the book of foes: zaps, combo (longest), golden, gifts, bought, waves, and "z:<foe>" per kind of foe. */
   counts: Record<string, number>;
 }
 
@@ -384,16 +384,19 @@ export function applySprint(
   return { score, prevBest, newBest, mastered };
 }
 
-/** Saves a Rush: her score is the foes she zapped before running out of hearts. */
+/**
+ * Saves a Rush. Her score is the foes she zapped before running out of hearts; results holds her
+ * first answer to each fact (a foe she zaps on the second try still counts for the score, not the stats).
+ */
 export function applyRush(
   p: Profile,
   level: Level,
   results: AnswerResult[],
+  score: number,
   seconds: number,
   today: string,
 ): { score: number; prevBest: number | null; newBest: boolean; mastered: number } {
   const mastered = recordFacts(p, results);
-  const score = results.filter((r) => r.correct).length;
   const prevBest = p.rushBest[level.id] ?? null;
   const newBest = score > 0 && (prevBest == null || score > prevBest);
   if (newBest) p.rushBest[level.id] = score;
@@ -402,7 +405,7 @@ export function applyRush(
     levelId: level.id,
     mode: 'rush',
     total: results.length,
-    correct: score,
+    correct: results.filter((r) => r.correct).length,
     seconds,
     passed: newBest && prevBest != null,
   });
@@ -486,6 +489,7 @@ export function grant(p: Profile, a: Activity, today: string): Reward {
   c.combo = Math.max(c.combo ?? 0, a.bestCombo);
   c.golden = (c.golden ?? 0) + (a.golden ?? 0);
   if (a.mode === 'rush') c.waves = Math.max(c.waves ?? 0, a.waves ?? 0);
+  for (const [kind, n] of Object.entries(a.foes ?? {})) c[`z:${kind}`] = (c[`z:${kind}`] ?? 0) + n;
   return { coins, lines, mastered: a.mastered, quests, giftReady: !wasDone && allQuestsDone(daily) && !daily.opened };
 }
 

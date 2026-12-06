@@ -83,6 +83,8 @@ export interface Activity {
   golden?: number;
   /** Rush only: waves cleared. */
   waves?: number;
+  /** Foes zapped on the battle stage: kind → how many (for her book of foes). */
+  foes?: Record<string, number>;
 }
 
 export const activity = (mode: Mode, a: Partial<Activity> = {}): Activity => ({

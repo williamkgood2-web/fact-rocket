@@ -1,7 +1,10 @@
 import '@fontsource-variable/nunito';
 import './style.css';
+import './game.css';
 import './theme-hunter.css';
 import type { App, Screen } from './app';
+import { setLooks } from './art';
+import { looksOf } from './shop';
 import { loadData, saveData, type Profile } from './store';
 import { setSoundEnabled } from './sound';
 import { DEFAULT_THEME, setTheme } from './theme';
@@ -16,6 +19,8 @@ import { practiceScreen } from './screens/practice';
 import { gateScreen } from './screens/gate';
 import { parentScreen } from './screens/parent';
 import { placementScreen } from './screens/placement';
+import { rushScreen } from './screens/rush';
+import { shopScreen } from './screens/shop';
 import { sprintScreen } from './screens/sprint';
 import { stickersScreen } from './screens/stickers';
 import { worksheetScreen } from './screens/worksheet';
@@ -40,6 +45,8 @@ const app: App = {
     root.replaceChildren();
     if (this.data.profiles.length) setSoundEnabled(this.profile.settings.sound);
     setTheme(this.data.profiles.length ? this.profile.settings.theme : DEFAULT_THEME);
+    // Every screen draws "the hero": tell the art whose it is.
+    setLooks(this.data.profiles.length ? looksOf(this.profile) : null);
     cleanup = render(s);
     window.scrollTo(0, opts?.keepScroll ? scrollY : 0);
   },
@@ -70,6 +77,10 @@ function render(s: Screen): void | (() => void) {
       return parentScreen(root, app, s);
     case 'sprint':
       return sprintScreen(root, app, s);
+    case 'rush':
+      return rushScreen(root, app, s);
+    case 'shop':
+      return shopScreen(root, app, s);
     case 'worksheet':
       return worksheetScreen(root, app, s);
     case 'stickers':

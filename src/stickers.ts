@@ -22,6 +22,9 @@ const count = (p: Profile, mode: string) => p.history.filter((r) => r.mode === m
 const fastFacts = (p: Profile) =>
   Object.values(p.facts).filter((s) => knowsFast(factStatus(s, p.settings.slowSeconds * 1000))).length;
 const bestSprint = (p: Profile) => Math.max(0, ...Object.values(p.sprintBest));
+const bestRush = (p: Profile) => Math.max(0, ...Object.values(p.rushBest));
+/** A lifetime tally kept by grant() in store.ts: right answers, longest combo, gifts opened… */
+const tally = (p: Profile, key: string) => p.counts[key] ?? 0;
 
 export const STICKERS: Sticker[] = [
   { id: 'blast-off', emoji: '🚀', name: 'Blast off', how: 'Finish anything at all', earned: (p) => p.history.length > 0, hunter: ['🎤', 'Debut'] },
@@ -34,7 +37,7 @@ export const STICKERS: Sticker[] = [
   { id: 'sprint-10', emoji: '⚡', name: 'Zippy', how: 'Get 10 right in Beat my score', earned: (p) => bestSprint(p) >= 10, hunter: ['👟', 'Quick feet'] },
   { id: 'sprint-20', emoji: '🌪️', name: 'Whirlwind', how: 'Get 20 right in Beat my score', earned: (p) => bestSprint(p) >= 20, hunter: ['🌀', 'Spin move'] },
   { id: 'sprint-30', emoji: '☄️', name: 'Comet', how: 'Get 30 right in Beat my score', earned: (p) => bestSprint(p) >= 30, hunter: ['🌠', 'Shooting star'] },
-  { id: 'record', emoji: '📈', name: 'New record', how: 'Beat your own best score', earned: (p) => p.history.some((r) => r.mode === 'sprint' && r.passed), hunter: ['🔁', 'Encore'] },
+  { id: 'record', emoji: '📈', name: 'New record', how: 'Beat your own best score', earned: (p) => p.history.some((r) => (r.mode === 'sprint' || r.mode === 'rush') && r.passed), hunter: ['🔁', 'Encore'] },
   { id: 'streak-3', emoji: '🔥', name: 'On fire', how: 'Play 3 days in a row', earned: (p) => p.streak.count >= 3 },
   { id: 'streak-7', emoji: '🌋', name: 'Volcano', how: 'Play 7 days in a row', earned: (p) => p.streak.count >= 7, hunter: ['💜', 'Superfan'] },
   { id: 'streak-14', emoji: '🌈', name: 'Rainbow', how: 'Play 14 days in a row', earned: (p) => p.streak.count >= 14, hunter: ['✨', 'Superstar'] },
@@ -55,6 +58,18 @@ export const STICKERS: Sticker[] = [
   { id: 'missing', emoji: '🔍', name: 'Number detective', how: 'Pass Missing number mix', earned: (p) => passed(p, 'm-06') },
   { id: 'words', emoji: '📖', name: 'Story solver', how: 'Pass Word problem mix', earned: (p) => passed(p, 'w-06') },
   { id: 'divide', emoji: '🍕', name: 'Fair sharer', how: 'Pass Division mix', earned: (p) => passed(p, 'd-11') },
+  // The game layer: combos, Rush, golden foes, daily gifts and the shop.
+  { id: 'combo-10', emoji: '🎆', name: 'Combo star', how: 'Get a combo of 10', earned: (p) => tally(p, 'combo') >= 10, hunter: ['🎇', 'Fever time'] },
+  { id: 'combo-20', emoji: '💥', name: 'Super combo', how: 'Get a combo of 20', earned: (p) => tally(p, 'combo') >= 20, hunter: ['🎉', 'Show stopper'] },
+  { id: 'rush-15', emoji: '👾', name: 'Blob buster', how: 'Zap 15 in one rush', earned: (p) => bestRush(p) >= 15, hunter: ['🌙', 'Night hunter'] },
+  { id: 'rush-30', emoji: '🛸', name: 'Space ace', how: 'Zap 30 in one rush', earned: (p) => bestRush(p) >= 30, hunter: ['🦋', 'Untouchable'] },
+  { id: 'golden', emoji: '🥇', name: 'Gold rush', how: 'Zap a golden one', earned: (p) => tally(p, 'golden') >= 1, hunter: ['🌕', 'Golden moon'] },
+  { id: 'gifts-3', emoji: '🎁', name: 'Gift getter', how: 'Open 3 daily gifts', earned: (p) => tally(p, 'gifts') >= 3, hunter: ['🎀', 'Fan gift'] },
+  { id: 'gifts-10', emoji: '🎊', name: 'Party time', how: 'Open 10 daily gifts', earned: (p) => tally(p, 'gifts') >= 10, hunter: ['💝', 'Fan favorite'] },
+  { id: 'shop-1', emoji: '🛍️', name: 'Something new', how: 'Get something in the shop', earned: (p) => tally(p, 'bought') >= 1, hunter: ['👗', 'New look'] },
+  { id: 'shop-10', emoji: '🎨', name: 'Designer', how: 'Get 10 things in the shop', earned: (p) => tally(p, 'bought') >= 10, hunter: ['👠', 'Fashion star'] },
+  { id: 'zaps-500', emoji: '🎖️', name: 'Fact fan', how: 'Get 500 answers right', earned: (p) => tally(p, 'zaps') >= 500, hunter: ['🏹', 'Sure shot'] },
+  { id: 'zaps-2000', emoji: '🌌', name: 'Galaxy brain', how: 'Get 2,000 answers right', earned: (p) => tally(p, 'zaps') >= 2000, hunter: ['🐲', 'Legend'] },
 ];
 
 /** Gives her any stickers she has newly earned and returns them (to celebrate on screen). */

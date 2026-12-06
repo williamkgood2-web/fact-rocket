@@ -1,16 +1,21 @@
 import type { ScreenFn } from '../app';
-import { confetti, h, starsView } from '../dom';
+import { confetti, h } from '../dom';
 import { buildTest, dayKey, pickPractice, shuffle, weakFacts, type AnswerResult } from '../engine';
+import { activity, comboTracker } from '../rewards';
 import { factSolved } from '../skills';
 import { sfx } from '../sound';
+import { battleStage } from '../stage';
 import { awardStickers } from '../stickers';
-import { applyPractice, levelById, openFacts } from '../store';
-import { answerEntry, autoSpeak, foeView, hintVisual, newStickersView, numPad, problemView, speakButton } from '../widgets';
-import { artFor, words } from '../theme';
+import { applyPractice, grant, levelById, openFacts } from '../store';
+import { answerEntry, autoSpeak, hintVisual, newStickersView, numPad, problemView, rewardsView, speakButton, starsReveal } from '../widgets';
+import { artFor, foesFor, words } from '../theme';
 
 const ROUND = 10;
 
-/** Untimed practice with instant feedback and ten-frame hints. Leans toward weak facts. */
+/**
+ * Untimed practice with instant feedback and ten-frame hints. Leans toward weak facts.
+ * Each problem is a foe on the battle stage: right on the first try zaps it and builds a combo.
+ */
 export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (root, app, s) => {
   const p = app.profile;
   const { level, index } = levelById(p, s.levelId);
@@ -26,12 +31,15 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   }
   const w = words();
   const firstTries: AnswerResult[] = [];
+  const combo = comboTracker();
   let i = 0;
   let tries = 0;
   let hinted = false;
   let shownAt = 0;
   let locked = false;
   let firstTryRight = 0;
+  let fast = 0;
+  let golden = 0;
   const timeouts: number[] = [];
 
   const counter = h('span', { class: 'pill' });
@@ -40,8 +48,9 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   const msg = h('p', { class: 'msg', 'aria-live': 'polite' });
   const hint = h('div', { class: 'hint' });
   const speakBtn = speakButton(() => qs[i] ?? null);
-  const foe = foeView({ ally: true });
-  const hintBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: showHint }, '💡 Show me');
+  // A golden foe turns up now and then in practice (not in the fix-it review: that one stays calm).
+  const stage = battleStage({ cast: foesFor(level, index), goldenOdds: s.review ? 0 : 12 });
+  const hintBtn = h('button', { class: 'btn btn-small', type: 'button', onclick: askHint }, '💡 Show me');
   const pad = numPad({
     onDigit: (d) => !locked && entry.digit(d),
     onBack: () => !locked && entry.back(),
@@ -50,7 +59,7 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   const body = h(
     'main',
     { class: 'play-body' },
-    h('div', { class: 'problem-wrap' }, foe.el, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint, hintBtn),
+    h('div', { class: 'problem-wrap battle' }, stage.el, h('div', { class: 'problem-main' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint, hintBtn)),
     pad.el,
   );
 
@@ -79,7 +88,8 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     msg.className = 'msg';
     hint.replaceChildren();
     hintBtn.hidden = false;
-    foe.spawn();
+    // The last one of a full round is the level's boss.
+    stage.spawn({ boss: !s.review && i === qs.length - 1 });
     shownAt = performance.now();
     autoSpeak(p.settings.readAloud, qs[i]);
   }
@@ -90,21 +100,34 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     hintBtn.hidden = true;
   }
 
+  /** Asking for the picture is fine, but it ends a combo: a combo is for facts she knows by heart. */
+  function askHint() {
+    combo.miss();
+    stage.setCombo(0);
+    showHint();
+  }
+
   function check() {
     if (locked) return;
     if (entry.value === '') return prob.flash('shake');
     const f = qs[i];
     const given = Number(entry.value);
     const correct = given === f.answer;
+    const ms = performance.now() - shownAt;
+    const clean = tries === 0 && !hinted;
     if (tries === 0) {
       // Only the first answer counts toward her stats. Using a hint counts as "still learning".
-      firstTries.push({ fact: f, given, correct: correct && !hinted, ms: performance.now() - shownAt });
+      firstTries.push({ fact: f, given, correct: correct && !hinted, ms });
     }
     if (correct) {
-      if (tries === 0 && !hinted) firstTryRight++;
-      sfx.good();
+      if (clean) {
+        firstTryRight++;
+        const quick = ms < slowMs;
+        if (quick) fast++;
+        if (stage.golden) golden++;
+        stage.strike({ fast: quick, run: combo.hit() });
+      } else stage.strike();
       prob.flash('good');
-      foe.defeat();
       msg.textContent = w.praise[i % w.praise.length];
       msg.className = 'msg good-text';
       locked = true;
@@ -117,9 +140,9 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
         }, 800),
       );
     } else {
-      sfx.oops();
+      combo.miss();
+      stage.taunt();
       prob.flash('bad');
-      foe.taunt();
       tries++;
       entry.clear();
       showHint();
@@ -129,13 +152,21 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
   }
 
   function finish() {
-    applyPractice(p, level, firstTries, dayKey(), s.review ? 'review' : 'practice');
+    const today = dayKey();
+    const mode = s.review ? 'review' : 'practice';
+    const mastered = applyPractice(p, level, firstTries, today, mode);
+    const reward = grant(
+      p,
+      activity(mode, { right: firstTryRight, total: qs.length, bestCombo: combo.best, comboHits: combo.hits, fast, mastered, golden, foes: stage.zapped }),
+      today,
+    );
     const stickers = awardStickers(p);
     const moreToFix = s.review && weakFacts(openFacts(p), p.facts, slowMs).length > 0;
     app.save();
     pad.destroy();
     const ratio = firstTryRight / qs.length;
-    const stars = ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1;
+    const stars = starsReveal(ratio >= 0.9 ? 3 : ratio >= 0.7 ? 2 : 1);
+    timeouts.push(...stars.timers);
     body.replaceChildren(
       h(
         'div',
@@ -143,7 +174,8 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
         h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('practice')),
         h('h1', null, s.review ? 'Review done!' : 'Nice practice!'),
         h('p', { class: 'results-line' }, `${firstTryRight} of ${qs.length} right on the first try`),
-        starsView(stars, 3, 'huge'),
+        stars.el,
+        rewardsView(reward),
         newStickersView(stickers),
         h(
           'div',

@@ -1,6 +1,7 @@
 import type { AnswerResult, TestOutcome } from './engine';
+import type { Slot } from './shop';
 import type { Fact } from './skills';
-import type { AppData, Profile } from './store';
+import type { AppData, Profile, Reward } from './store';
 
 export type Screen =
   | { name: 'welcome'; fromParent?: boolean }
@@ -18,11 +19,17 @@ export type Screen =
       unlockedNext: string | null;
       newBest: boolean;
       stickers: string[];
+      /** Gems and quest progress from this test. */
+      reward: Reward;
+      /** Play the final strike first (straight after a test, not when coming back to the card). */
+      reveal?: boolean;
     }
   | { name: 'fix'; facts: Fact[]; then: Screen }
   | { name: 'practice'; levelId: string; review?: boolean }
   | { name: 'sprint'; levelId: string }
-  | { name: 'stickers' }
+  | { name: 'rush'; levelId: string }
+  | { name: 'stickers'; tab?: 'cards' | 'foes' }
+  | { name: 'shop'; slot?: Slot }
   | { name: 'gate'; then: Screen }
   | { name: 'parent'; profileId?: string }
   | { name: 'placement'; then: 'home' | 'parent' };

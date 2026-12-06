@@ -272,8 +272,8 @@ describe('earning in the app', () => {
   it('rush keeps a best score per level', () => {
     const p = newProfile('Ava', '🦊');
     const some = right().slice(0, 12);
-    expect(applyRush(p, levels[0], some, 40, today)).toMatchObject({ score: 12, prevBest: null, newBest: true });
-    expect(applyRush(p, levels[0], some.slice(0, 5), 20, today)).toMatchObject({ score: 5, prevBest: 12, newBest: false });
+    expect(applyRush(p, levels[0], some, 12, 40, today)).toMatchObject({ score: 12, prevBest: null, newBest: true });
+    expect(applyRush(p, levels[0], some.slice(0, 5), 5, 20, today)).toMatchObject({ score: 5, prevBest: 12, newBest: false });
     expect(p.rushBest[levels[0].id]).toBe(12);
     expect(p.history.filter((h) => h.mode === 'rush')).toHaveLength(2);
   });
