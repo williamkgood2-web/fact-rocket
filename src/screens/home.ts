@@ -274,4 +274,15 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
       },
     );
   }
+
+  // Left open overnight: when she comes back to it, show the new day (new quests, a new gift to earn).
+  const onBack = () => {
+    if (document.visibilityState === 'visible' && dayKey() !== today && !root.querySelector('.overlay')) app.go({ name: 'home' });
+  };
+  document.addEventListener('visibilitychange', onBack);
+  window.addEventListener('focus', onBack);
+  return () => {
+    document.removeEventListener('visibilitychange', onBack);
+    window.removeEventListener('focus', onBack);
+  };
 };
