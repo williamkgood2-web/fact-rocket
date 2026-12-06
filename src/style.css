@@ -378,10 +378,6 @@ select:focus-visible {
   gap: 8px;
 }
 
-.player-avatar {
-  font-size: 64px;
-}
-
 .player-name {
   font-size: 22px;
   font-weight: 800;
@@ -483,59 +479,6 @@ select:focus-visible {
 .stars.huge {
   font-size: 54px;
   justify-content: center;
-}
-
-/* ---------- levels ---------- */
-
-.level-group {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.level-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.level-tile {
-  border: 3px solid transparent;
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: 0 4px 0 var(--line);
-  padding: 14px 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-}
-
-.level-tile.current {
-  border-color: var(--primary);
-}
-
-.level-tile.locked {
-  opacity: 0.55;
-  cursor: default;
-}
-
-.level-num {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-weight: 900;
-  font-size: 20px;
-  display: grid;
-  place-items: center;
-}
-
-.level-tile-name {
-  font-weight: 800;
-  font-size: 16px;
 }
 
 /* ---------- play screens (test, practice, fix, gate) ---------- */
@@ -1305,7 +1248,7 @@ select:focus-visible {
 
 .sticker-book {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -1427,6 +1370,14 @@ select:focus-visible {
   margin: 0 auto;
   align-self: center;
   flex: none;
+}
+
+/* Side by side (a screen on its side), a tall finish card starts at the top, so all of it can be scrolled to. */
+@media (orientation: landscape) and (min-width: 700px) {
+  .play-body > .results {
+    align-self: flex-start;
+    margin: auto;
+  }
 }
 
 /* ---------- phase 3: longer problems ---------- */

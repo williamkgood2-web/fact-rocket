@@ -8,6 +8,8 @@ export interface FactStat {
   recent: boolean[];
   /** Smoothed time for correct answers, in ms. */
   avgMs: number | null;
+  /** Set once she has known this fact fast, so "new fact mastered!" is only celebrated the first time. */
+  m?: 1;
 }
 
 /**

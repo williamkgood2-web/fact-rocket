@@ -1,12 +1,14 @@
 import type { ScreenFn } from '../app';
 import { confetti, confirmBox, fmtTime, h } from '../dom';
 import { buildTest, dayKey, type AnswerResult } from '../engine';
+import { activity, comboTracker } from '../rewards';
 import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
+import { battleStage } from '../stage';
 import { awardStickers } from '../stickers';
-import { applySprint, levelById, SPRINT_SECONDS } from '../store';
-import { answerEntry, foeView, newStickersView, numPad, problemView } from '../widgets';
-import { artFor, countdownArt, words } from '../theme';
+import { applySprint, grant, levelById, SPRINT_SECONDS } from '../store';
+import { answerEntry, countdown, newStickersView, numPad, problemView, rewardsView } from '../widgets';
+import { artFor, foesFor, words } from '../theme';
 
 /**
  * Beat my score: as many right as she can in 60 seconds, against her own best for the level.
@@ -17,8 +19,12 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
   const { level, index } = levelById(p, s.levelId);
   const best = p.sprintBest[level.id] ?? null;
   const facts = buildTest(level.facts, 300);
+  const slowMs = p.settings.slowSeconds * 1000;
   const results: AnswerResult[] = [];
+  const combo = comboTracker();
   let i = 0;
+  let fast = 0;
+  let golden = 0;
   let shownAt = 0;
   let startedAt = 0;
   let running = false;
@@ -39,62 +45,38 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     onBack: () => running && !locked && entry.back(),
     onGo: submit,
   });
-  const countNum = h('div', { class: 'countdown-num' }, '3');
-  const countdown = h(
+  const stage = battleStage({ cast: foesFor(level, index), goldenOdds: 12 });
+  const body = h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap battle' }, stage.el, h('div', { class: 'problem-main' }, prob.el, msg)), pad.el);
+
+  const screen = h(
     'div',
-    { class: 'countdown', 'aria-live': 'assertive' },
-    countdownArt(),
-    h('p', null, best != null ? `Beat ${best}!` : w.ready),
-    countNum,
-  );
-  const foe = foeView();
-  const body = h('main', { class: 'play-body' }, h('div', { class: 'problem-wrap' }, foe.el, prob.el, msg), pad.el);
-
-  root.append(
+    { class: 'screen play' },
     h(
-      'div',
-      { class: 'screen play' },
-      h(
-        'header',
-        { class: 'play-top' },
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop', onclick: askQuit }, '✕'),
-        h('div', { class: 'play-title' }, `${w.sprintIcon} Beat my score · Level ${index + 1}`),
-        score,
-        clock,
-      ),
-      h('div', { class: 'bar' }, bar),
-      body,
-      countdown,
+      'header',
+      { class: 'play-top' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Stop', onclick: askQuit }, '✕'),
+      h('div', { class: 'play-title' }, `${w.sprintIcon} Beat my score · Level ${index + 1}`),
+      score,
+      clock,
     ),
+    h('div', { class: 'bar' }, bar),
+    body,
   );
+  root.append(screen);
 
-  const steps = ['3', '2', '1', w.go];
-  steps.forEach((label, n) =>
-    timeouts.push(
-      window.setTimeout(() => {
-        countNum.textContent = label;
-        countNum.classList.remove('pop');
-        void countNum.offsetWidth;
-        countNum.classList.add('pop');
-        if (n < 3) sfx.tick();
-        else sfx.go();
-      }, n * 800),
-    ),
-  );
   timeouts.push(
-    window.setTimeout(() => {
-      countdown.remove();
+    ...countdown(screen, best != null ? `Beat ${best}!` : w.ready, () => {
       running = true;
       startedAt = performance.now();
       show();
       clockTimer = window.setInterval(tick, 200);
-    }, steps.length * 800),
+    }),
   );
 
   function show() {
     prob.setFact(facts[i % facts.length]);
     entry.clear();
-    foe.spawn();
+    stage.spawn();
     shownAt = performance.now();
   }
 
@@ -113,20 +95,24 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     const f = facts[i % facts.length];
     const given = Number(entry.value);
     const correct = given === f.answer;
-    results.push({ fact: f, given, correct, ms: performance.now() - shownAt });
+    const ms = performance.now() - shownAt;
+    results.push({ fact: f, given, correct, ms });
     i++;
     const right = results.filter((r) => r.correct).length;
     score.textContent = `${w.scoreMark} ${right}`;
     if (correct) {
-      sfx.good();
-      foe.defeat();
+      const quick = ms < slowMs;
+      if (quick) fast++;
+      if (stage.golden) golden++;
+      stage.strike({ fast: quick, run: combo.hit() });
       msg.className = 'msg';
       msg.textContent = best != null && right === best + 1 ? '🎉 New record! Keep going!' : '';
       show();
     } else {
       // Calm: show the right answer for a moment, then the next one.
       locked = true;
-      foe.taunt();
+      combo.miss();
+      stage.taunt();
       msg.className = 'msg';
       msg.textContent = factSolved(f);
       prob.setAnswer(String(f.answer));
@@ -145,7 +131,23 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     running = false;
     window.clearInterval(clockTimer);
     pad.destroy();
-    const r = applySprint(p, level, results, dayKey());
+    const today = dayKey();
+    const r = applySprint(p, level, results, today);
+    const reward = grant(
+      p,
+      activity('sprint', {
+        right: r.score,
+        total: results.length,
+        bestCombo: combo.best,
+        comboHits: combo.hits,
+        fast,
+        mastered: r.mastered,
+        newBest: r.newBest,
+        golden,
+        foes: stage.zapped,
+      }),
+      today,
+    );
     const stickers = awardStickers(p);
     app.save();
     const wrong: Fact[] = [];
@@ -171,6 +173,7 @@ export const sprintScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
         h('h1', null, title),
         r.newBest && r.prevBest != null ? h('p', { class: 'sprint-score' }, String(r.score)) : null,
         h('p', { class: 'results-line' }, line),
+        rewardsView(reward),
         newStickersView(stickers),
         h(
           'div',

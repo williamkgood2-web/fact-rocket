@@ -40,11 +40,12 @@ export function starsView(n: number, max = 3, cls = ''): HTMLElement {
   );
 }
 
-/** Restarts a CSS animation class on an element. */
-export function pulse(el: HTMLElement, cls: string): void {
+/** Restarts a CSS animation class on an element. With ms, the class comes off again after that long. */
+export function pulse(el: HTMLElement, cls: string, ms?: number): void {
   el.classList.remove(cls);
   void el.offsetWidth;
   el.classList.add(cls);
+  if (ms) window.setTimeout(() => el.classList.remove(cls), ms);
 }
 
 export function confirmBox(
@@ -73,7 +74,47 @@ export function confirmBox(
   root.append(overlay);
 }
 
+/** A friendly box over the page with one button: news, a prize, something to celebrate. */
+export function popup(root: HTMLElement, content: Child[], buttonLabel: string, onClose?: () => void): void {
+  const close = () => {
+    overlay.remove();
+    onClose?.();
+  };
+  const overlay = h(
+    'div',
+    { class: 'overlay', role: 'dialog', 'aria-modal': 'true' },
+    h('div', { class: 'dialog popup' }, content, h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: close }, buttonLabel)),
+  );
+  root.append(overlay);
+  overlay.querySelector<HTMLElement>('button')?.focus();
+}
+
+/** Asks before something she might not mean, in a friendly way (buying in the shop). */
+export function askBox(root: HTMLElement, content: Child[], yesLabel: string, noLabel: string, onYes: () => void): void {
+  const close = () => overlay.remove();
+  const overlay = h(
+    'div',
+    { class: 'overlay', role: 'dialog', 'aria-modal': 'true' },
+    h(
+      'div',
+      { class: 'dialog popup' },
+      content,
+      h(
+        'div',
+        { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: close }, noLabel),
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => (close(), onYes()) }, yesLabel),
+      ),
+    ),
+  );
+  root.append(overlay);
+}
+
+/** The device asks for less motion: effects show their result without the movement. */
+export const calm = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 export function confetti(root: HTMLElement): void {
+  if (calm()) return;
   const colors = words().confetti;
   const box = h('div', { class: 'confetti', 'aria-hidden': 'true' });
   for (let i = 0; i < 60; i++) {

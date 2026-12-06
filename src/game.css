@@ -1,0 +1,2360 @@
+/*
+ * The game layer, shared by both looks: heroes and foes, the battle stage, combos and effects,
+ * gems, quests, the journey map, the shop and Rush. Layout and motion live here; each look's
+ * colors come from the variables below (the Rocket look) and in theme-hunter.css.
+ */
+
+:root {
+  --gem-ink: #0a6fa6;
+  --gem-bg: #e3f6ff;
+  --gold-ink: #a86a00;
+  --gold-bg: #fff1d6;
+  --combo: #ff7a1a;
+  --combo-hot: #f0288f;
+  --stage-bg:
+    radial-gradient(34px 12px at 22% 30%, rgb(255 255 255 / 0.85) 60%, transparent 62%),
+    radial-gradient(26px 10px at 31% 36%, rgb(255 255 255 / 0.85) 60%, transparent 62%),
+    radial-gradient(40px 12px at 72% 18%, rgb(255 255 255 / 0.7) 60%, transparent 62%),
+    linear-gradient(180deg, #bfe0ff 0%, #e2f0ff 70%, #f1ecff 100%);
+  --tabs-bg: rgb(255 255 255 / 0.94);
+  --road: #dcd5f5;
+  --road-done: #ffb400;
+  --ring: #1f9a55;
+  --tile-bg: #f3f0ff;
+  --scene-bg: radial-gradient(circle at 50% 40%, #7b5cf0, #2a1a7a 70%);
+}
+
+/* ---------- shared motion ---------- */
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-8px);
+  }
+  60% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes bump {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes quake {
+  10%,
+  50%,
+  90% {
+    transform: translate(-4px, 2px);
+  }
+  30%,
+  70% {
+    transform: translate(4px, -2px);
+  }
+}
+
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-9deg) scale(1.06);
+  }
+  40% {
+    transform: rotate(8deg) scale(1.06);
+  }
+  60% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+}
+
+/* ---------- the hero: her hunter (with her pet) or her rocket ---------- */
+
+.hero-fig {
+  position: relative;
+  display: block;
+  flex: none;
+  height: 150px;
+  aspect-ratio: 140 / 194;
+  margin: 0 auto;
+}
+
+.rocket-fig {
+  aspect-ratio: 120 / 170;
+}
+
+.rocket-fig.side {
+  aspect-ratio: 170 / 124;
+}
+
+.hero-fig > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hero-girl {
+  filter: drop-shadow(0 0 12px rgb(255 92 180 / 0.35));
+}
+
+.rocket-svg {
+  filter: drop-shadow(0 4px 0 rgb(31 27 58 / 0.12));
+}
+
+/* Two faces and two left arms are drawn; the pose picks which show. */
+.hero-girl :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up),
+.hero-girl.pose-cheer :is(.hg-eyes-cool, .hg-mouth-cool, .hg-arm-l) {
+  display: none;
+}
+
+.hero-girl.pose-cheer :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up) {
+  display: inline;
+}
+
+.hero-fig .pet {
+  position: absolute;
+  left: -30%;
+  top: 36%;
+  width: 42%;
+  aspect-ratio: 1;
+  animation: float 2.8s ease-in-out -1.2s infinite;
+}
+
+.pet-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.em-spark {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 1.8s ease-in-out infinite;
+}
+
+.em-spark.s2 {
+  animation-delay: 0.6s;
+}
+
+.em-spark.s3 {
+  animation-delay: 1.2s;
+}
+
+.hg-wings {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wings 1.6s ease-in-out infinite;
+}
+
+@keyframes wings {
+  50% {
+    transform: scaleX(0.88);
+  }
+}
+
+.hg-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: aura-flame 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes aura-flame {
+  to {
+    transform: scale(0.97, 1.05);
+  }
+}
+
+.rk-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: rocket-flame 0.26s ease-in-out infinite alternate;
+}
+
+@keyframes rocket-flame {
+  to {
+    transform: scale(0.92, 0.8);
+  }
+}
+
+/* Cheering: a happy hop. */
+.hero-fig:has(.pose-cheer),
+.rocket-fig.cheer {
+  animation: hop 1.2s ease-in-out infinite;
+}
+
+/* Where the big hero pictures go. */
+.results-icon .hero-fig {
+  height: 150px;
+}
+
+.hero-icon .hero-fig {
+  height: 170px;
+}
+
+.countdown .hero-fig {
+  height: min(24dvh, 190px);
+  margin-bottom: 6px;
+  animation: float 3.2s ease-in-out infinite;
+}
+
+.popup-art .hero-fig {
+  height: 130px;
+}
+
+/* Who's practicing: each player as their own hero. */
+.player-hero {
+  height: 124px;
+  display: grid;
+  place-items: center;
+}
+
+.player-hero .hero-fig {
+  height: 120px;
+  margin: 0;
+}
+
+/* Room for the pet at her heels, so she still stands in the middle. */
+.player-hero .hunter-fig:has(.pet) {
+  margin-left: 26px;
+}
+
+.player-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+/* ---------- the battle stage (stage.ts) ---------- */
+
+.problem-wrap.battle {
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  flex: none;
+  height: clamp(64px, 16dvh, 150px);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 8px 22px 6px 36px;
+  background: var(--stage-bg);
+  transition: height 0.2s;
+}
+
+/* On a short phone the picture hint needs the room more than the stage does. */
+@media (max-height: 720px) and (orientation: portrait) {
+  .problem-wrap.battle:has(.hint:not(:empty)) .stage {
+    height: 56px;
+  }
+}
+
+@media (max-height: 600px) and (orientation: portrait) {
+  .problem-wrap.battle:has(.hint:not(:empty)) .stage {
+    height: 0;
+    padding-block: 0;
+    overflow: hidden;
+  }
+}
+
+/* A phone on its side: the keys sit beside the card, so the stage can be taller until a hint needs the room. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .stage {
+    height: clamp(64px, 25dvh, 110px);
+  }
+
+  .problem-wrap.battle:has(.hint:not(:empty)) .stage {
+    height: 56px;
+  }
+}
+
+.stage.quake {
+  animation: quake 0.45s linear;
+}
+
+.stage-hero {
+  flex: none;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.stage-hero .hero-fig {
+  height: 100%;
+  margin: 0;
+}
+
+.stage-hero .hero-girl {
+  animation: idle 1.9s ease-in-out infinite;
+}
+
+@keyframes idle {
+  50% {
+    transform: translateY(-2.5%);
+  }
+}
+
+.stage-hero .rocket-fig.side {
+  height: 62%;
+  align-self: center;
+  animation: float 2.2s ease-in-out infinite;
+}
+
+/* Between them: her combo sits low, and shouts ("Lightning!") float up above it. */
+.stage-mid {
+  position: relative;
+  /* Above the foe, so a foe coming closer (Rush) passes behind her combo. */
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: grid;
+  place-items: end center;
+  padding-bottom: 2px;
+}
+
+.stage-foe {
+  position: relative;
+  flex: none;
+  align-self: center;
+  height: 80%;
+  aspect-ratio: 1;
+}
+
+.stage-foe.big {
+  height: 100%;
+}
+
+.foe-slot {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+
+.stage-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* She attacks: a lunge, and the hunter swings her weapon arm from the shoulder. */
+.hero-fig.attack {
+  animation: hero-lunge 0.42s ease-out;
+}
+
+.hunter-fig.attack .hg-arm-r {
+  animation: arm-swing 0.42s ease-out;
+}
+
+@keyframes hero-lunge {
+  30% {
+    transform: translateX(12%) rotate(4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes arm-swing {
+  0%,
+  100% {
+    transform: translate(86px, 97px) rotate(0deg) translate(-86px, -97px);
+  }
+  22% {
+    transform: translate(86px, 97px) rotate(-26deg) translate(-86px, -97px);
+  }
+  55% {
+    transform: translate(86px, 97px) rotate(50deg) translate(-86px, -97px);
+  }
+}
+
+/* A foe reached her (Rush). */
+.hero-fig.hurt {
+  animation: hero-hurt 0.5s ease-out;
+}
+
+@keyframes hero-hurt {
+  15% {
+    transform: translateX(-10%) rotate(-8deg);
+    filter: brightness(1.6) saturate(1.6);
+  }
+  40% {
+    transform: translateX(6%) rotate(5deg);
+  }
+  65% {
+    transform: translateX(-4%);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+
+/* The hunter's blade leaves a slash across the foe; the rocket fires a laser at it. */
+.slash,
+.laser {
+  position: absolute;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 99px;
+}
+
+.slash {
+  background: linear-gradient(90deg, transparent, #fff 30%, #8ff0ff 60%, transparent);
+  box-shadow: 0 0 12px #8ff0ff, 0 0 24px #ff5cb4;
+  transform: translateX(-50%) rotate(-35deg) scaleX(0);
+  animation: slash 0.32s ease-out forwards;
+}
+
+@keyframes slash {
+  0% {
+    transform: translateX(-50%) rotate(-35deg) scaleX(0);
+    opacity: 1;
+  }
+  60% {
+    transform: translateX(-50%) rotate(-35deg) scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) rotate(-35deg) scaleX(1);
+    opacity: 0;
+  }
+}
+
+.laser {
+  background: linear-gradient(90deg, #fff3b0, #ffb400 40%, #ff8a3d);
+  box-shadow: 0 0 10px #ffb400;
+  transform-origin: 0 50%;
+  animation: laser 0.3s ease-out forwards;
+}
+
+@keyframes laser {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+/* Her run of right answers, between her and the foe. */
+.combo {
+  font-size: clamp(22px, 5dvh, 40px);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--combo);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.14);
+}
+
+.combo.bump {
+  animation: bump 0.3s ease-out;
+}
+
+.combo.hot {
+  color: var(--combo-hot);
+}
+
+.combo.hot::after {
+  content: '🔥';
+  font-style: normal;
+  font-size: 0.7em;
+  margin-left: 0.1em;
+}
+
+.combo.blazing {
+  animation: bump 0.3s ease-out, blaze 0.7s ease-in-out 0.3s infinite alternate;
+}
+
+@keyframes blaze {
+  to {
+    transform: scale(1.12) rotate(-3deg);
+    filter: drop-shadow(0 0 10px var(--combo-hot));
+  }
+}
+
+/* The timed test: strikes charged so far. It never says right or wrong. */
+.combo.charge {
+  font-style: normal;
+  color: var(--gold-ink);
+}
+
+/* A boss leaves less room between them. */
+.combo.charge,
+.stage:has(.stage-foe.big) .combo {
+  font-size: clamp(18px, 3.6dvh, 28px);
+}
+
+/* ---------- effects (fx.ts) ---------- */
+
+.float-text {
+  position: absolute;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: clamp(14px, 3.2dvh, 21px);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--ink);
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.12);
+  animation: float-up 1.25s ease-out forwards;
+}
+
+.float-text.gold,
+.float-text.gold .gems {
+  color: var(--gold-ink);
+}
+
+.float-text.fast {
+  color: var(--gem-ink);
+}
+
+.float-text.hot {
+  color: var(--combo-hot);
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -10%) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+  28% {
+    transform: translate(-50%, -58%) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -150%) scale(1);
+  }
+}
+
+.sparks {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin: -0.5em 0 0 -0.4em;
+  font-size: 17px;
+  line-height: 1;
+  text-shadow: 0 0 8px currentColor;
+  animation: spark-fly 0.6s ease-out both;
+}
+
+@keyframes spark-fly {
+  from {
+    transform: rotate(var(--a)) translateX(0) scale(1.2);
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateX(var(--r, 48px)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.fly-gem {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  font-size: 24px;
+  line-height: 1;
+  animation: fly-gem 0.9s cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+@keyframes fly-gem {
+  0% {
+    transform: translate(-50%, -50%) scale(0.4);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  35% {
+    transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) scale(1.2);
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.6);
+    opacity: 0;
+  }
+}
+
+/* ---------- the problem, under the stage ---------- */
+
+.problem-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px 10px;
+  overflow: auto;
+}
+
+/* Centered when there is room; starts at the top (and scrolls) when there is not. */
+.problem-main::before,
+.problem-main::after {
+  content: '';
+  flex: 1 1 0;
+}
+
+.problem-main .speak-btn {
+  top: 8px;
+  right: 8px;
+}
+
+/* ---------- gems ---------- */
+
+.gem {
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.14em;
+}
+
+.gems {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22em;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--gem-ink);
+}
+
+.gem-pill {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 12px;
+  font-size: 16px;
+  background: var(--card);
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.gem-pill.bump {
+  animation: bump 0.5s ease-out 0.5s;
+}
+
+/* What she earned, on a finish card. */
+.rewards {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 18px;
+  background: var(--gem-bg);
+}
+
+.rewards-total {
+  font-size: 38px;
+  line-height: 1;
+}
+
+.rewards-lines {
+  list-style: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.rewards-lines li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  animation: line-in 0.35s ease-out both;
+}
+
+.rewards-lines li:nth-child(1) {
+  animation-delay: 0.3s;
+}
+
+.rewards-lines li:nth-child(2) {
+  animation-delay: 0.45s;
+}
+
+.rewards-lines li:nth-child(3) {
+  animation-delay: 0.6s;
+}
+
+.rewards-lines li:nth-child(4) {
+  animation-delay: 0.75s;
+}
+
+.rewards-lines li:nth-child(n + 5) {
+  animation-delay: 0.9s;
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.rl-icon {
+  flex: none;
+  width: 1.5em;
+  text-align: center;
+}
+
+.rl-text {
+  flex: 1;
+  text-align: left;
+}
+
+.rewards-lines b {
+  color: var(--gem-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.badge.gift-ready {
+  background: var(--gold-bg);
+  color: var(--gold-ink);
+  font-size: 15px;
+}
+
+/* Stars pop in one at a time (each with its own note, from starsReveal). */
+.stars.reveal .star.on {
+  animation: star-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  animation-delay: var(--reveal-start, 250ms);
+}
+
+.stars.reveal .star.on:nth-child(2) {
+  animation-delay: calc(var(--reveal-start, 250ms) + 320ms);
+}
+
+.stars.reveal .star.on:nth-child(3) {
+  animation-delay: calc(var(--reveal-start, 250ms) + 640ms);
+}
+
+@keyframes star-pop {
+  from {
+    transform: scale(0) rotate(-140deg);
+    opacity: 0;
+  }
+}
+
+/* ---------- the tab bar ---------- */
+
+.screen.tabbed {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.tabs {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 15;
+  transform: translateX(-50%);
+  width: min(calc(100% - 20px), 520px);
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--tabs-bg);
+  box-shadow: 0 4px 0 var(--line), 0 10px 30px rgb(31 27 58 / 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.tab {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  border-radius: 18px;
+  padding: 7px 2px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.tab.on {
+  background: var(--primary-soft);
+  color: var(--primary-ink);
+}
+
+.tab-icon {
+  position: relative;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.tab-label {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A red dot: something is waiting (a prize in the shop). */
+.tab-dot {
+  position: absolute;
+  top: -3px;
+  right: -9px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--bad);
+  box-shadow: 0 0 0 2px var(--card);
+}
+
+.chip {
+  position: relative;
+}
+
+.chip .tab-dot {
+  top: -3px;
+  right: -2px;
+}
+
+/* ---------- friendly pop-ups (news, prizes, "buy it?") ---------- */
+
+.dialog.popup {
+  gap: 14px;
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+}
+
+.news {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.news li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.news li span {
+  flex: none;
+  width: 1.4em;
+  text-align: center;
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.welcome-gift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 8px;
+  font-size: 16px;
+}
+
+.welcome-gift .gems {
+  font-size: 22px;
+}
+
+.ask-price {
+  font-size: 26px;
+}
+
+/* ---------- home ---------- */
+
+.home-top .who {
+  min-width: 0;
+}
+
+.who-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Her hero peeks over the level card and says hi; the level's boss peeks over the other end. */
+.level-card {
+  position: relative;
+}
+
+/* What she says sits in a row of its own between the two of them. A long hello (a long name on
+   a small phone) makes the row taller and pushes the card down, and never climbs over the top bar. */
+.hello {
+  min-height: 96px;
+  /* The row and the card touch: this takes the screen's gap back. */
+  margin-bottom: -16px;
+  padding: 0 88px 14px 118px;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* Power is full and the test is waiting: the card glows (the hunter look has a glow of its own). */
+[data-theme='rocket'] .level-card.charged {
+  animation: card-ready 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes card-ready {
+  to {
+    box-shadow: 0 4px 0 var(--line), 0 0 0 4px rgb(31 154 85 / 0.4), 0 0 26px rgb(31 154 85 / 0.3);
+  }
+}
+
+.buddy {
+  position: absolute;
+  left: 22px;
+  bottom: 100%;
+  width: 84px;
+  height: 92px;
+  border: 0;
+  padding: 0;
+  background: none;
+  /* Cut off at the card's top edge, so she stands behind it. */
+  clip-path: inset(-60px -60px 0 -60px);
+}
+
+.buddy .hero-fig {
+  width: 100%;
+  height: auto;
+  margin: 0;
+}
+
+.buddy:active .hero-fig {
+  transform: translateY(4px);
+}
+
+.hello .bubble {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #fff;
+  color: #1d0a40;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: left;
+  box-shadow: 0 3px 0 var(--line);
+}
+
+.hello .bubble::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  bottom: 12px;
+  border-style: solid;
+  border-width: 7px 8px 7px 0;
+  border-color: transparent #fff transparent transparent;
+}
+
+.peeker {
+  position: absolute;
+  right: 20px;
+  bottom: 100%;
+  width: 64px;
+  height: 46px;
+  clip-path: inset(-40px -20px 0 -20px);
+}
+
+.peeker .demon {
+  inset: 0 0 auto 0;
+  height: 64px;
+}
+
+.peeker .demon svg {
+  animation: peek 4.5s ease-in-out infinite;
+}
+
+@keyframes peek {
+  0%,
+  100% {
+    transform: translateY(34px);
+  }
+  25%,
+  75% {
+    transform: translateY(2px) rotate(-6deg);
+  }
+  50% {
+    transform: translateY(0) rotate(6deg);
+  }
+}
+
+@media (max-width: 420px) {
+  .buddy {
+    left: 14px;
+  }
+  .hello {
+    padding-left: 108px;
+    padding-right: 64px;
+  }
+  .hello .bubble {
+    font-size: 14px;
+  }
+  .peeker {
+    right: 8px;
+    width: 52px;
+    height: 38px;
+  }
+  .peeker .demon {
+    height: 52px;
+  }
+}
+
+/* Shield power / rocket fuel: how much of this level she already knows fast. */
+.power {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.power-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.power-top b {
+  font-variant-numeric: tabular-nums;
+}
+
+.power-hint {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.power.full .power-hint {
+  color: var(--good);
+}
+
+.meter {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--new);
+  overflow: hidden;
+}
+
+.meter.slim {
+  height: 8px;
+}
+
+.meter-fill {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--star));
+  transition: width 0.4s ease;
+}
+
+.power.full .meter-fill {
+  background: linear-gradient(90deg, #22a45d, #7fe0a0);
+  overflow: hidden;
+}
+
+.power.full .meter-fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.7) 50%, transparent 65%);
+  animation: meter-shine 2.2s ease-in-out infinite;
+}
+
+@keyframes meter-shine {
+  0%,
+  40% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Today's quests and the daily gift. */
+.quests {
+  gap: 12px;
+}
+
+.quests-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.gift-hint {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.gift {
+  flex: none;
+  min-width: 76px;
+  border: 0;
+  border-radius: 18px;
+  padding: 8px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: var(--gold-bg);
+  color: var(--gold-ink);
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.gift-box {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.gift .gems {
+  color: inherit;
+}
+
+.gift.locked {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.gift.locked .gift-box {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+
+.gift.ready {
+  box-shadow: 0 0 0 3px var(--star), 0 0 22px rgb(255 180 0 / 0.55);
+}
+
+.gift.ready .gift-box {
+  animation: wiggle 1.1s ease-in-out infinite;
+}
+
+.gift.opened {
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.quest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.quest-list.nudge {
+  animation: shake 0.4s;
+}
+
+.quest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.quest-icon {
+  flex: none;
+  width: 34px;
+  text-align: center;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.quest-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.quest-text {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.quest-count {
+  flex: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.quest > .gems {
+  flex: none;
+  font-size: 15px;
+}
+
+.quest.done .quest-text {
+  color: var(--good);
+}
+
+.quest.done .meter-fill {
+  background: var(--good);
+}
+
+.quest.done > .gems,
+.quest.done .quest-count {
+  opacity: 0.55;
+}
+
+.week {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: 2px solid var(--line);
+}
+
+.day {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.day i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--new);
+  color: #fff;
+  font-style: normal;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.day.on i {
+  background: var(--warn);
+}
+
+.day.today {
+  color: var(--ink);
+}
+
+.day.today i {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary);
+}
+
+/* ---------- the journey map ---------- */
+
+.map-path {
+  position: relative;
+  width: 100%;
+  flex: none;
+}
+
+.map-road {
+  position: absolute;
+  inset: 0;
+}
+
+.map-road svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.road {
+  fill: none;
+  stroke: var(--road);
+  stroke-width: 16;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.road.done {
+  stroke: var(--road-done);
+  stroke-width: 8;
+  stroke-dasharray: 2 16;
+}
+
+.zone {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.zone span {
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 16px;
+  font-weight: 900;
+  box-shadow: 0 3px 0 var(--primary-dark);
+}
+
+.stop {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -36px);
+  width: 96px;
+  border: 0;
+  padding: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+/* The ring around a stop fills up as she learns the level's facts. */
+.stop-disc {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 26px;
+  font-weight: 900;
+  color: var(--primary);
+  background:
+    radial-gradient(closest-side, var(--card) 0 calc(100% - 7px), transparent calc(100% - 6px)),
+    conic-gradient(var(--ring) var(--pct, 0%), var(--new) 0);
+  box-shadow: 0 5px 0 var(--line);
+  transition: transform 0.06s;
+}
+
+.stop:active .stop-disc {
+  transform: translateY(3px);
+}
+
+.stop.passed .stop-disc {
+  color: var(--on-primary);
+  background:
+    radial-gradient(closest-side, var(--primary) 0 calc(100% - 7px), transparent calc(100% - 6px)),
+    conic-gradient(var(--ring) var(--pct, 0%), var(--new) 0);
+}
+
+.stop.locked .stop-disc {
+  font-size: 22px;
+  background: var(--new);
+  box-shadow: none;
+  opacity: 0.8;
+}
+
+.stop.here .stop-disc::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: 50%;
+  border: 3px solid var(--primary);
+  animation: here 1.6s ease-out infinite;
+}
+
+@keyframes here {
+  0% {
+    transform: scale(0.9);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 0;
+  }
+}
+
+.stop.boss {
+  transform: translate(-50%, -44px);
+}
+
+.stop.boss .stop-disc {
+  width: 88px;
+  height: 88px;
+}
+
+.stop-disc .demon {
+  inset: 13px;
+}
+
+.stop-disc .demon svg {
+  animation: none;
+}
+
+.stop.here .stop-disc .demon svg {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+/* A boss she hasn't reached yet is only a shadow. */
+.stop.locked .demon {
+  filter: brightness(0) opacity(0.35);
+}
+
+.stop .stars {
+  font-size: 15px;
+}
+
+.stop-label {
+  position: absolute;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 14px;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.stop-label b {
+  font-weight: 800;
+}
+
+.stop-label small {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.stop-label.right {
+  left: calc(var(--x) + 50px);
+  right: 2px;
+  text-align: left;
+}
+
+.stop-label.left {
+  left: 2px;
+  right: calc(100% - var(--x) + 50px);
+  text-align: right;
+}
+
+.stop-label.locked {
+  opacity: 0.55;
+}
+
+.map-hero {
+  position: absolute;
+  z-index: 2;
+  width: 52px;
+  transform: translate(-50%, -100%);
+  margin-top: -30px;
+  pointer-events: none;
+}
+
+.map-hero.out-left {
+  margin-left: -34px;
+}
+
+.map-hero.out-right {
+  margin-left: 34px;
+}
+
+.map-hero .hero-fig {
+  width: 100%;
+  height: auto;
+  animation: float 2.6s ease-in-out infinite;
+}
+
+.map-hero .pet {
+  display: none;
+}
+
+/* ---------- the shop: My hunter / My rocket ---------- */
+
+.shop-stage {
+  position: sticky;
+  top: max(8px, env(safe-area-inset-top));
+  z-index: 5;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+}
+
+.shop-hero {
+  flex: none;
+  width: 132px;
+  display: grid;
+  place-items: center;
+}
+
+.shop-hero .hero-fig {
+  height: 150px;
+}
+
+.shop-hero .hunter-fig {
+  margin-left: 30px;
+}
+
+/* A phone on its side: a smaller preview leaves room for the shelves. */
+@media (max-height: 500px) {
+  .shop-stage {
+    padding-block: 6px;
+  }
+
+  .shop-hero .hero-fig {
+    height: 92px;
+  }
+}
+
+.shop-action {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.shop-wearing {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.shop-wearing b {
+  display: block;
+  font-size: 20px;
+  color: var(--ink);
+}
+
+.shop-item-name {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.shop-buy {
+  width: 100%;
+  padding: 12px 14px;
+}
+
+.shop-buy .gems {
+  color: inherit;
+}
+
+.shop-short {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.shop-tabs {
+  flex: none;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  margin: 0 -16px;
+  padding: 4px 16px;
+  scrollbar-width: none;
+}
+
+.shop-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.shop-tabs .chip {
+  flex: none;
+  white-space: nowrap;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  padding: 6px 6px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: var(--card);
+  box-shadow: 0 4px 0 var(--line);
+  text-align: center;
+}
+
+.tile.on {
+  border-color: var(--good);
+}
+
+.tile.trying {
+  border-color: var(--primary);
+}
+
+.tile-art {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--tile-bg);
+}
+
+.tile-art svg {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  filter: none;
+}
+
+/* Shelf pictures hold still: a whole shelf of twinkling would be too much. */
+.tile-art svg * {
+  animation: none !important;
+}
+
+.tile-art:is(.slot-pet, .slot-paint, .slot-fins, .slot-trail, .slot-decal) svg {
+  width: 84%;
+  height: 84%;
+}
+
+.tile-art.slot-aura svg {
+  width: 94%;
+  height: 94%;
+}
+
+.tile-art.big {
+  width: 128px;
+  margin: 0 auto;
+}
+
+.tile-emoji {
+  font-size: 40px;
+  line-height: 1;
+}
+
+.tile:is(.locked, .short) .tile-art {
+  opacity: 0.8;
+}
+
+.tile-name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.tile-tag {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.tile.on .tile-tag {
+  color: var(--good);
+}
+
+.tile-tag.gems {
+  color: var(--gem-ink);
+}
+
+.tile-tag.short {
+  opacity: 0.6;
+}
+
+.tile-tag.prize {
+  color: var(--gold-ink);
+}
+
+.tile.prize {
+  border-color: var(--star);
+  animation: prize-glow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes prize-glow {
+  to {
+    box-shadow: 0 4px 0 var(--line), 0 0 18px rgb(255 180 0 / 0.7);
+  }
+}
+
+/* ---------- the collection: cards and the book of foes ---------- */
+
+.collection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.collection .sticker-book {
+  margin-top: 0;
+}
+
+button.sticker {
+  border: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.sticker.big {
+  width: 170px;
+  margin: 0 auto;
+  padding: 22px 12px;
+  gap: 10px;
+}
+
+.sticker.big .sticker-emoji {
+  font-size: 84px;
+}
+
+.sticker.big .sticker-name {
+  font-size: 19px;
+  font-weight: 900;
+  color: inherit;
+}
+
+.foe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 12px;
+}
+
+.foe-card {
+  min-width: 0;
+  border: 3px solid transparent;
+  border-radius: 20px;
+  padding: 12px 6px 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: var(--card);
+  box-shadow: 0 4px 0 var(--line);
+  font: inherit;
+  color: inherit;
+  text-align: center;
+}
+
+.foe-card.boss.seen {
+  border-color: var(--star);
+}
+
+.foe-pic {
+  position: relative;
+  width: 72px;
+  height: 72px;
+}
+
+.foe-pic .demon svg {
+  animation: none;
+}
+
+.foe-card b {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.foe-count {
+  min-height: 1.2em;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+/* One she hasn't met yet is only a shadow. */
+:is(.foe-card, .foe-big).unseen .demon {
+  filter: brightness(0) opacity(0.3);
+}
+
+.foe-card.unseen {
+  box-shadow: none;
+  background: transparent;
+  border: 3px dashed var(--line);
+}
+
+.foe-big {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  margin: 0 auto;
+}
+
+.card .stat {
+  background: var(--bg);
+}
+
+/* ---------- the final strike (strike.ts) ---------- */
+
+.strike-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 20px;
+  background: var(--scene-bg);
+  color: #fff;
+  text-align: center;
+  cursor: pointer;
+}
+
+.strike-scene:focus-visible {
+  outline: none;
+}
+
+.strike-title {
+  font-size: clamp(30px, 9vw, 52px);
+  animation: pop 0.5s;
+  transition: opacity 0.3s;
+}
+
+.strike-title.gone {
+  opacity: 0;
+}
+
+.arena {
+  position: relative;
+  width: min(100%, 520px);
+  height: min(44dvh, 300px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  /* Room for the pet at her heels. */
+  padding-left: 32px;
+}
+
+.arena:has(.rocket-fig) {
+  padding-left: 0;
+}
+
+.arena.quake {
+  animation: quake 0.45s linear;
+}
+
+.arena-hero {
+  flex: none;
+  height: 62%;
+  display: flex;
+  align-items: flex-end;
+}
+
+.arena-hero .hero-fig {
+  height: 100%;
+  margin: 0;
+}
+
+.arena-hero .rocket-fig.side {
+  height: 56%;
+  margin-bottom: 18%;
+  animation: float 2.2s ease-in-out infinite;
+}
+
+.arena-boss {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 220px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.boss-name {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+.hp {
+  position: relative;
+  flex: none;
+  width: 100%;
+  height: 24px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7);
+}
+
+.hp-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff4f7a, #ffb03f);
+  transition: width 0.12s linear;
+}
+
+.hp-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 900;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-foe {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.arena-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bolt {
+  position: absolute;
+  width: 26px;
+  height: 8px;
+  margin: -4px 0 0 -13px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #8ff0ff 40%, #fff);
+  box-shadow: 0 0 10px #8ff0ff, 0 0 18px #ff5cb4;
+  animation: bolt-hit 0.3s ease-in forwards;
+}
+
+.bolt.rocket {
+  background: linear-gradient(90deg, transparent, #ffb400 40%, #fff3b0);
+  box-shadow: 0 0 10px #ffb400;
+}
+
+.bolt.miss {
+  animation-name: bolt-miss;
+  opacity: 0.8;
+}
+
+@keyframes bolt-hit {
+  to {
+    transform: translate(var(--dx), var(--dy));
+  }
+}
+
+/* A wrong answer's bolt runs out of puff before it gets there. */
+@keyframes bolt-miss {
+  60% {
+    opacity: 0.8;
+  }
+  to {
+    transform: translate(calc(var(--dx) * 0.6), calc(var(--dy) + 70px)) scale(0.3);
+    opacity: 0;
+  }
+}
+
+.demon.struck {
+  animation: demon-struck 0.18s ease-out;
+}
+
+@keyframes demon-struck {
+  40% {
+    transform: translateX(7px) scale(0.96);
+    filter: drop-shadow(0 0 12px #fff) brightness(1.8);
+  }
+}
+
+.demon.dizzy svg {
+  animation: dizzy 0.5s ease-in-out infinite;
+}
+
+@keyframes dizzy {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+.strike-verdict {
+  min-height: 1.3em;
+  font-size: clamp(20px, 5.6vw, 28px);
+  font-weight: 900;
+}
+
+.strike-verdict.won {
+  color: #ffe27a;
+  animation: pop 0.5s;
+}
+
+.strike-skip {
+  font-size: 14px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+
+/* ---------- Rush ---------- */
+
+.pill.hearts {
+  display: inline-flex;
+  gap: 2px;
+  padding: 8px 10px;
+  font-size: 15px;
+}
+
+.heart.lost {
+  filter: grayscale(1);
+  opacity: 0.3;
+}
+
+.hearts.bump {
+  animation: bump 0.5s ease-out;
+}
+
+.rush-bar .bar-fill {
+  width: 100%;
+  transition: none;
+  background: var(--good);
+}
+
+.rush-bar.low .bar-fill {
+  background: var(--bad);
+}
+
+/* The foe is nearly on her. */
+.stage-foe.close .demon {
+  filter: drop-shadow(0 0 10px var(--bad)) drop-shadow(0 0 4px var(--bad));
+}
+
+.stage-foe.close .demon svg {
+  animation-duration: 0.5s;
+}
+
+/* ---------- foes (drawn by creatures.ts) ---------- */
+
+.demon {
+  position: absolute;
+  inset: 0;
+  --d-body: #6b3fe0;
+  --d-horn: #ff4fae;
+  --d-glow: #ff8fd8;
+  --d-ink: #1a0838;
+  filter: drop-shadow(0 0 8px var(--d-glow));
+}
+
+.demon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+.d-body {
+  fill: var(--d-body);
+}
+
+.d-horn {
+  fill: var(--d-horn);
+}
+
+.d-stalk,
+.d-tail {
+  fill: none;
+  stroke: var(--d-body);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.d-tail {
+  stroke-width: 6;
+}
+
+.d-mark {
+  fill: none;
+  stroke: var(--d-glow);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.d-spot {
+  fill: var(--d-glow);
+  opacity: 0.55;
+}
+
+.d-eye {
+  fill: #fff6a8;
+}
+
+.d-pupil,
+.d-maw {
+  fill: var(--d-ink);
+}
+
+.d-lid {
+  fill: var(--d-body);
+}
+
+.d-line {
+  fill: none;
+  stroke: var(--d-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.d-line.thick {
+  stroke-width: 4;
+}
+
+.d-mouth {
+  fill: none;
+  stroke: var(--d-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.d-fang {
+  fill: #fff;
+}
+
+.d-tongue {
+  fill: #ff6b9d;
+}
+
+.d-crown {
+  fill: #ffd23f;
+  stroke: #a86a00;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.d-ko {
+  display: none;
+}
+
+.demon.zapped .d-face {
+  display: none;
+}
+
+.demon.zapped .d-ko {
+  display: inline;
+}
+
+/* A golden foe turns up now and then: zap it for bonus gems. */
+.demon.golden {
+  filter: drop-shadow(0 0 10px #ffe27a) drop-shadow(0 0 22px rgb(255 201 58 / 0.7));
+}
+
+.demon.golden svg {
+  animation: bob 1.2s ease-in-out infinite, golden-shine 1.6s linear infinite;
+}
+
+@keyframes golden-shine {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.35);
+  }
+}
+
+.demon.spawn {
+  animation: demon-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.demon.taunt {
+  animation: demon-taunt 0.6s ease-in-out;
+}
+
+.demon.zapped {
+  animation: demon-zapped 0.55s ease-in forwards;
+}
+
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes demon-in {
+  from {
+    transform: scale(0) rotate(-25deg);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes demon-taunt {
+  20% {
+    transform: rotate(-14deg) scale(1.08);
+  }
+  40% {
+    transform: rotate(12deg) scale(1.08);
+  }
+  60% {
+    transform: rotate(-8deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes demon-zapped {
+  0% {
+    transform: none;
+    filter: drop-shadow(0 0 8px var(--d-glow)) brightness(1);
+  }
+  25% {
+    transform: scale(1.15) rotate(-8deg);
+    filter: drop-shadow(0 0 14px #fff) brightness(2.2);
+  }
+  100% {
+    transform: scale(0.1) rotate(200deg);
+    opacity: 0;
+    filter: drop-shadow(0 0 14px #fff) brightness(2.5);
+  }
+}
+
+/* ---------- less motion, where the device asks for it ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .demon svg,
+  .demon.golden svg,
+  .demon.spawn,
+  .demon.taunt,
+  .demon.struck,
+  .demon.dizzy svg,
+  .peeker .demon svg,
+  .hero-fig,
+  .hero-fig *,
+  .hero-fig.attack,
+  .hero-fig.hurt,
+  .combo,
+  .gift.ready .gift-box,
+  .tile.prize,
+  .stop.here .stop-disc::after,
+  .power.full .meter-fill::after,
+  .rewards-lines li,
+  .stars.reveal .star.on,
+  .stage.quake,
+  .arena.quake,
+  .level-card.charged,
+  .gem-pill.bump {
+    animation: none !important;
+  }
+  .demon.zapped {
+    animation: demon-zapped 0.3s linear forwards;
+  }
+  .peeker .demon svg {
+    transform: translateY(4px);
+  }
+  .float-text {
+    animation: float-fade 1.2s linear forwards;
+  }
+  @keyframes float-fade {
+    0%,
+    70% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

@@ -3,8 +3,9 @@ import { confetti, confirmBox, h } from '../dom';
 import { dayKey, PLACEMENT_MS, placementFacts, placementStep, type AnswerResult } from '../engine';
 import type { Fact } from '../skills';
 import { sfx } from '../sound';
-import { applyPlacement, trackOf, unlockedIndex } from '../store';
-import { answerEntry, autoSpeak, newStickersView, numPad, problemView, speakButton } from '../widgets';
+import { activity } from '../rewards';
+import { applyPlacement, grant, trackOf, unlockedIndex } from '../store';
+import { answerEntry, autoSpeak, newStickersView, numPad, problemView, rewardsView, speakButton } from '../widgets';
 import { awardStickers } from '../stickers';
 import { artFor, words } from '../theme';
 
@@ -151,11 +152,14 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
     pad?.destroy();
     pad = null;
     current = null;
-    applyPlacement(p, index, answers, dayKey());
+    const today = dayKey();
+    const mastered = applyPlacement(p, index, answers, today);
+    const right = answers.filter((r) => r.correct).length;
+    // Her first gems: she starts with something to spend.
+    const reward = grant(p, activity('placement', { right, total: answers.length, mastered }), today);
     const stickers = awardStickers(p);
     app.save();
     const level = levels[index];
-    const right = answers.filter((r) => r.correct).length;
     screen.className = 'screen narrow';
     screen.replaceChildren(
         h(
@@ -167,6 +171,7 @@ export const placementScreen: ScreenFn<{ then: 'home' | 'parent' }> = (root, app
           h('p', { class: 'muted' }, level.tip),
           right > 0 ? h('p', { class: 'results-line' }, `${right} of ${answers.length} warm-up problems right`) : null,
           unlockedIndex(p) > 0 ? h('p', { class: 'badge unlock' }, `🔓 Levels 1–${unlockedIndex(p) + 1} are open`) : null,
+          rewardsView(reward),
           newStickersView(stickers),
           h(
             'div',

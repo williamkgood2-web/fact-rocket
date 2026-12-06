@@ -2,7 +2,7 @@ import type { ScreenFn } from '../app';
 import { fmtTime, h } from '../dom';
 import { currentStreak, dayKey, factStatus, SPEED_STEP_MS, weakFacts, type FactStatus } from '../engine';
 import { factSolved, makeFact, TRACKS, getTrack, type Fact } from '../skills';
-import { openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
+import { clearProgress, openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
 import { setTheme, THEMES, type ThemeId } from '../theme';
 import { canSpeak, speak } from '../speech';
@@ -21,6 +21,7 @@ const MODE_LABEL: Record<TestRecord['mode'], string> = {
   practice: 'Practice',
   review: 'Fix-it review',
   sprint: 'Beat my score',
+  rush: 'Rush',
   placement: 'Warm-up (placed here)',
 };
 
@@ -284,8 +285,8 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
                 h('td', null, levelName(r.levelId)),
                 h('td', null, MODE_LABEL[r.mode]),
                 h('td', null, `${r.correct}/${r.total}`),
-                h('td', null, r.mode === 'test' || r.mode === 'sprint' ? fmtTime(r.seconds) : '—'),
-                h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : r.mode === 'sprint' && r.passed ? '📈' : ''),
+                h('td', null, r.mode === 'test' || r.mode === 'sprint' || r.mode === 'rush' ? fmtTime(r.seconds) : '—'),
+                h('td', null, r.mode === 'test' ? (r.passed ? '✅' : '❌') : (r.mode === 'sprint' || r.mode === 'rush') && r.passed ? '📈' : ''),
               ),
             ),
           ),
@@ -336,11 +337,48 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
     app.go(data.profiles.length ? { name: 'parent' } : { name: 'welcome' });
   };
   const resetProgress = () => {
-    if (!confirm(`Clear ${p.name}'s stars, stickers, scores, history and fact map? Settings stay. This can’t be undone.`)) return;
-    Object.assign(p, { stars: {}, bestSeconds: {}, sprintBest: {}, stickers: {}, skipped: {}, facts: {}, history: [], streak: { count: 0, lastDay: null } });
+    if (!confirm(`Clear ${p.name}'s stars, stickers, gems, shop items, scores, history and fact map? Settings stay. This can’t be undone.`)) return;
+    clearProgress(p);
     app.save();
     reload();
   };
+
+  // ---------- gems ----------
+  const heroName = st.theme === 'hunter' ? 'the hunter' : 'the rocket';
+  const bonus = (n: number) =>
+    h(
+      'button',
+      {
+        class: 'btn btn-small',
+        type: 'button',
+        onclick: () => {
+          p.coins += n;
+          p.earned += n;
+          app.save();
+          reload();
+        },
+      },
+      `+${n} gems`,
+    );
+  const gemsCard = h(
+    'section',
+    { class: 'card' },
+    h('h2', null, 'Gems and rewards'),
+    h(
+      'p',
+      { class: 'note' },
+      `${p.name} earns gems for right answers, combos, facts known fast for the first time, daily quests and passed tests, and spends them on looks for ${heroName}. Nothing costs real money, and nothing in the shop changes the math. The timed test still shows no right or wrong until the end, like paper.`,
+    ),
+    h(
+      'div',
+      { class: 'stat-row' },
+      h('div', { class: 'stat' }, h('span', null, 'Gems now'), h('b', null, String(p.coins))),
+      h('div', { class: 'stat' }, h('span', null, 'Earned in all'), h('b', null, String(p.earned))),
+      h('div', { class: 'stat' }, h('span', null, 'Shop items'), h('b', null, String(Object.keys(p.owned).length))),
+    ),
+    h('p', { class: 'note' }, 'To reward something away from the screen (homework done, a good try on a hard day), give a bonus:'),
+    h('div', { class: 'button-row' }, bonus(25), bonus(50), bonus(100)),
+  );
 
   const done = () => {
     if (!data.profiles.some((x) => x.id === data.activeId)) data.activeId = p.id;
@@ -417,7 +455,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
         'section',
         { class: 'card' },
         h('h2', null, 'Skills and level'),
-        h('p', { class: 'note' }, `Skill sets ${p.name} can choose from on the Levels screen:`),
+        h('p', { class: 'note' }, `Skill sets ${p.name} can choose from on the Map:`),
         h('div', { class: 'track-checks' }, trackChecks),
         h('label', { class: 'field' }, h('span', null, 'Working on'), trackSelect),
         h('p', { class: 'note' }, `Passing a test unlocks the next level. ${p.name} can replay any unlocked level.`),
@@ -452,6 +490,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
           h('button', { class: 'btn btn-small', type: 'button', onclick: () => app.go({ name: 'worksheet', profileId: p.id }) }, '🖨️ Make a worksheet'),
         ),
       ),
+      gemsCard,
       mapCard,
       h('section', { class: 'card' }, h('h2', null, 'Recent activity'), history),
       h(

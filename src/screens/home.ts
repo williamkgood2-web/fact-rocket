@@ -1,44 +1,140 @@
 import type { ScreenFn } from '../app';
-import { fmtTime, h, starsView } from '../dom';
+import { creature } from '../creatures';
+import { confetti, fmtTime, h, popup, pulse, starsView } from '../dom';
 import { currentStreak, dayKey, weakFacts } from '../engine';
-import { STICKERS } from '../stickers';
-import { activeLevel, openFacts, trackOf } from '../store';
-import { demon, heroGirl } from '../art';
-import { theme, words } from '../theme';
+import { countUp, flyGems } from '../fx';
+import { allQuestsDone, chestCoins, type Quest } from '../rewards';
+import { sfx } from '../sound';
+import { awardStickers } from '../stickers';
+import { activeLevel, activePower, ensureDaily, giftWaiting, openFacts, openGift, trackOf } from '../store';
+import { foesFor, heroFig, questIcon, questText, theme, words } from '../theme';
+import { gemsView, newStickersView, tabBar } from '../widgets';
 
 export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const p = app.profile;
+  const today = dayKey();
+  const firstVisitToday = p.daily?.day !== today;
+  const daily = ensureDaily(p, today);
+  if (firstVisitToday) app.save();
+
   const { level, index } = activeLevel(p);
   const total = trackOf(p).levels.length;
-  const streak = currentStreak(p.streak, dayKey());
+  const streak = currentStreak(p.streak, today);
   const st = p.settings;
   const best = p.bestSeconds[level.id];
   const many = app.data.profiles.length > 1;
   const weak = weakFacts(openFacts(p), p.facts, st.slowSeconds * 1000);
-  const sprintBest = p.sprintBest[level.id] ?? null;
-  const stickerCount = STICKERS.filter((x) => p.stickers[x.id]).length;
   const w = words();
-  // Demon Hunter look: the hunter buddy says hi over the level card, and a demon peeks from the other side.
-  const hunter = theme() === 'hunter';
-  const line = !hunter
-    ? ''
+  const power = activePower(p);
+  const full = power.need > 0 && power.have >= power.need;
+  const passed = (p.stars[level.id] ?? 0) >= 2;
+  const cast = foesFor(level, index);
+  const sprintBest = p.sprintBest[level.id] ?? null;
+  const rushBest = p.rushBest[level.id] ?? null;
+
+  // ---------- what her hero says ----------
+  const hellos = w.hello(p.name);
+  const line = giftWaiting(p, today)
+    ? `All done for today, ${p.name}! Open your gift!`
     : weak.length
-      ? `A few cracks in the shield, ${p.name}. Let's fix them!`
-      : streak >= 2
-        ? `${streak} days in a row, ${p.name}! You're on fire!`
-        : [`Hi ${p.name}! Let's zap some demons!`, `Ready to hunt, ${p.name}?`, 'Practice makes golden!', `Show those demons, ${p.name}!`][new Date().getDate() % 4];
-  const peekers = hunter
-    ? [
-        h('div', { class: 'buddy', 'aria-hidden': 'true' }, heroGirl('cool')),
-        h('p', { class: 'bubble' }, line),
-        h('div', { class: 'peeker', 'aria-hidden': 'true' }, h('div', { class: 'demon v0' }, demon())),
-      ]
-    : null;
+      ? w.fixLine(p.name)
+      : full && !passed
+        ? w.fullLine(p.name)
+        : streak >= 2
+          ? `${streak} days in a row, ${p.name}! You're on fire!`
+          : hellos[new Date().getDate() % hellos.length];
+
+  // ---------- gems ----------
+  const gemPill = h(
+    'button',
+    { class: 'gem-pill', type: 'button', 'aria-label': `${p.coins} gems. Open the shop`, onclick: () => app.go({ name: 'shop' }) },
+    gemsView(p.coins),
+  );
+  const gemNumber = gemPill.querySelector('b') as HTMLElement;
+
+  // ---------- today's quests and the gift ----------
+  const questRow = (q: Quest) =>
+    h(
+      'li',
+      { class: `quest ${q.done ? 'done' : ''}` },
+      h('span', { class: 'quest-icon', 'aria-hidden': 'true' }, q.done ? '✅' : questIcon(q)),
+      h(
+        'div',
+        { class: 'quest-body' },
+        h('span', { class: 'quest-text' }, questText(q)),
+        h('div', { class: 'meter slim' }, h('div', { class: 'meter-fill', style: `width: ${(q.progress / q.goal) * 100}%` })),
+      ),
+      h('span', { class: 'quest-count' }, `${q.progress}/${q.goal}`),
+      gemsView(q.reward, { plus: true }),
+    );
+  const questList = h('ul', { class: 'quest-list' }, daily.quests.map(questRow));
+
+  // The gift she'll get today: her streak counts today once she has played.
+  const giftSize = chestCoins(p.streak.lastDay === today ? streak : streak + 1);
+  const giftBox = h('span', { class: 'gift-box', 'aria-hidden': 'true' });
+  const giftNote = h('span', { class: 'gift-note' });
+  const giftHint = h('p', { class: 'gift-hint' });
+  const giftBtn = h('button', { class: 'gift', type: 'button', onclick: onGift }, giftBox, giftNote);
+  function drawGift() {
+    const ready = giftWaiting(p, today) > 0;
+    giftBtn.className = `gift ${daily.opened ? 'opened' : ready ? 'ready' : 'locked'}`;
+    giftBtn.setAttribute('aria-label', daily.opened ? "Today's gift: opened" : ready ? "Open today's gift" : "Today's gift: finish all 3 to open it");
+    giftBox.textContent = daily.opened ? '✨' : '🎁';
+    giftNote.replaceChildren(daily.opened ? 'Opened!' : gemsView(giftSize, { plus: true }));
+    giftHint.textContent = daily.opened
+      ? streak < 8
+        ? 'Come back tomorrow for a bigger gift!'
+        : 'Come back tomorrow for another gift!'
+      : ready
+        ? 'Tap your gift to open it!'
+        : allQuestsDone(daily)
+          ? ''
+          : 'Finish all 3 to open your gift.';
+  }
+  drawGift();
+
+  function onGift() {
+    if (daily.opened) return;
+    if (!giftWaiting(p, today)) {
+      pulse(questList, 'nudge', 600);
+      return;
+    }
+    const before = p.coins;
+    openGift(p, today);
+    const stickers = awardStickers(p);
+    app.save();
+    sfx.chest();
+    confetti(root);
+    flyGems(giftBtn, gemPill, 10);
+    countUp(gemNumber, p.coins, { from: before, delay: 450 });
+    pulse(gemPill, 'bump', 900);
+    drawGift();
+    bubble.textContent = `Thanks for playing today, ${p.name}!`;
+    if (stickers.length) popup(root, [newStickersView(stickers)], 'Yay!');
+  }
+
+  // The last 7 days, today on the right.
+  const played = new Set(p.history.map((r) => dayKey(new Date(r.at))));
+  const days = Array.from({ length: 7 }, (_, k) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - k));
+    return d;
+  });
+  const week = h(
+    'div',
+    { class: 'week', role: 'img', 'aria-label': `Played ${days.filter((d) => played.has(dayKey(d))).length} of the last 7 days` },
+    days.map((d) => {
+      const key = dayKey(d);
+      return h('span', { class: `day ${played.has(key) ? 'on' : ''} ${key === today ? 'today' : ''}` }, h('i', null, played.has(key) ? '✓' : ''), 'SMTWTFS'[d.getDay()]);
+    }),
+  );
+
+  const bubble = h('p', { class: 'bubble' }, line);
 
   root.append(
     h(
       'div',
-      { class: 'screen narrow home' },
+      { class: 'screen narrow home tabbed' },
       h(
         'header',
         { class: 'home-top' },
@@ -52,14 +148,11 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
             onclick: () => app.go({ name: 'profiles' }),
           },
           h('span', { class: 'who-avatar', 'aria-hidden': 'true' }, p.avatar),
-          h('span', null, `Hi, ${p.name}`),
+          h('span', { class: 'who-name' }, p.name),
           many ? h('span', { class: 'muted small' }, '▾') : null,
         ),
-        h(
-          'span',
-          { class: `streak ${streak ? '' : 'cold'}`, title: 'Days in a row' },
-          streak ? `🔥 ${streak} day${streak === 1 ? '' : 's'}` : '🔥 Start a streak',
-        ),
+        gemPill,
+        h('span', { class: `streak ${streak ? '' : 'cold'}`, title: 'Days in a row', 'aria-label': streak ? `${streak} days in a row` : 'No streak yet' }, `🔥 ${streak}`),
         h(
           'button',
           {
@@ -71,10 +164,13 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
           '🔒',
         ),
       ),
+      // What her hero says has a row of its own above the card, so a long hello pushes the card down.
+      h('div', { class: 'hello' }, bubble),
       h(
         'section',
-        { class: 'card level-card' },
-        peekers,
+        { class: `card level-card ${full && !passed ? 'charged' : ''}` },
+        h('button', { class: 'buddy', type: 'button', 'aria-label': `My ${w.hero}`, onclick: () => app.go({ name: 'shop' }) }, heroFig('cool')),
+        h('div', { class: 'peeker', 'aria-hidden': 'true' }, creature(cast.boss)),
         h('p', { class: 'eyebrow' }, `Level ${index + 1} of ${total} · ${level.group}`),
         h('h1', { class: 'level-name' }, level.name),
         h('p', { class: 'tip' }, level.tip),
@@ -83,6 +179,17 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
           { class: 'level-meta' },
           starsView(p.stars[level.id] ?? 0, 3, 'big'),
           best != null ? h('span', { class: 'muted' }, `Best time ${fmtTime(best)}`) : null,
+        ),
+        h(
+          'div',
+          { class: `power ${full ? 'full' : ''}` },
+          h('div', { class: 'power-top' }, h('span', null, `${w.powerIcon} ${w.powerLabel}`), h('b', null, `${power.have} / ${power.need}`)),
+          h(
+            'div',
+            { class: 'meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(power.need), 'aria-valuenow': String(power.have), 'aria-label': w.powerLabel },
+            h('div', { class: 'meter-fill', style: `width: ${power.need ? (power.have / power.need) * 100 : 0}%` }),
+          ),
+          h('p', { class: 'power-hint' }, full ? w.powerFull : w.powerHint),
         ),
       ),
       h(
@@ -115,27 +222,67 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
             'button',
             { class: 'btn', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) },
             h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.sprintIcon),
-            h('span', { class: 'btn-text' }, 'Beat my score', sprintBest != null ? h('small', null, `Best: ${sprintBest}`) : null),
+            h('span', { class: 'btn-text' }, 'Beat my score', h('small', null, sprintBest != null ? `Best: ${sprintBest}` : '60 seconds')),
           ),
           h(
             'button',
-            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'stickers' }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.stickersIcon),
-            h('span', { class: 'btn-text' }, `My ${w.stickers}`, h('small', null, `${stickerCount} of ${STICKERS.length}`)),
-          ),
-          h(
-            'button',
-            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'levels' }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.levelsIcon),
-            h('span', { class: 'btn-text' }, 'All levels'),
+            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'rush', levelId: level.id }) },
+            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.rushIcon),
+            h('span', { class: 'btn-text' }, w.rushLabel, h('small', null, rushBest != null ? `Best: ${rushBest}` : '3 hearts')),
           ),
         ),
       ),
       h(
+        'section',
+        { class: 'card quests' },
+        h('div', { class: 'quests-top' }, h('div', null, h('h2', null, w.questsTitle), giftHint), giftBtn),
+        questList,
+        week,
+      ),
+      h(
         'p',
         { class: 'muted center small' },
-        `Test: ${st.questionCount} problems in ${fmtTime(st.timeSeconds)}. Pass with ${Math.max(0, st.questionCount - st.maxMisses)} right.`,
+        `${w.testLabel}: ${st.questionCount} problems in ${fmtTime(st.timeSeconds)}. Pass with ${Math.max(0, st.questionCount - st.maxMisses)} right.`,
       ),
+      tabBar(app, 'home'),
     ),
   );
+
+  // Players from before gems, quests and the shop: tell them what is new, once, with their welcome gift.
+  if (p.welcome) {
+    const gift = p.welcome;
+    const news = (icon: string, text: string) => h('li', null, h('span', { 'aria-hidden': 'true' }, icon), text);
+    popup(
+      root,
+      [
+        h('div', { class: 'popup-art', 'aria-hidden': 'true' }, heroFig('cheer')),
+        h('h2', null, 'Fact Rocket leveled up!'),
+        h(
+          'ul',
+          { class: 'news' },
+          news('💎', 'Earn gems for right answers, combos and new facts'),
+          news(w.shopIcon, theme() === 'hunter' ? 'Dress up your hunter in the shop' : 'Paint your rocket in the workshop'),
+          news('🎯', 'New quests every day, and a daily gift'),
+          news(w.rushIcon, `${w.rushLabel}: a brand-new game`),
+        ),
+        h('p', { class: 'badge good welcome-gift' }, 'For all your hard work so far: ', gemsView(gift, { plus: true })),
+      ],
+      "Let's go!",
+      () => {
+        p.welcome = undefined;
+        app.save();
+      },
+    );
+  }
+
+  // Left open overnight: when she comes back to it, show the new day (new quests, a new gift to earn).
+  const onBack = () => {
+    if (document.visibilityState === 'visible' && dayKey() !== today && !root.querySelector('.overlay')) app.go({ name: 'home' });
+  };
+  document.addEventListener('visibilitychange', onBack);
+  window.addEventListener('focus', onBack);
+  return () => {
+    document.removeEventListener('visibilitychange', onBack);
+    window.removeEventListener('focus', onBack);
+  };
 };

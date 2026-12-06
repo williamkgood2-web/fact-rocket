@@ -1,14 +1,20 @@
 import type { Screen, ScreenFn } from '../app';
 import { confetti, h } from '../dom';
+import { dayKey } from '../engine';
+import { activity, comboTracker } from '../rewards';
 import { factSolved, type Fact } from '../skills';
-import { sfx } from '../sound';
-import { answerEntry, autoSpeak, foeView, hintVisual, numPad, problemView, speakButton } from '../widgets';
-import { artFor, words } from '../theme';
+import { battleStage } from '../stage';
+import { activeLevel, grant } from '../store';
+import { answerEntry, autoSpeak, hintVisual, numPad, problemView, rewardsView, speakButton } from '../widgets';
+import { artFor, foesFor, words } from '../theme';
 
 /** Walk back through missed facts with a ten-frame picture until each one is right. */
 export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, s) => {
+  const p = app.profile;
+  const combo = comboTracker();
   let i = 0;
   let tries = 0;
+  let firstTryRight = 0;
   let locked = false;
   const timeouts: number[] = [];
 
@@ -23,11 +29,12 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     onGo: check,
   });
   const speakBtn = speakButton(() => s.facts[i] ?? null);
-  const foe = foeView({ ally: true });
+  const { level, index } = activeLevel(p);
+  const stage = battleStage({ cast: foesFor(level, index) });
   const body = h(
     'main',
     { class: 'play-body' },
-    h('div', { class: 'problem-wrap' }, foe.el, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint),
+    h('div', { class: 'problem-wrap battle' }, stage.el, h('div', { class: 'problem-main' }, h('div', { class: 'problem-row' }, prob.el, speakBtn), msg, hint)),
     pad.el,
   );
 
@@ -55,8 +62,8 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     msg.textContent = 'Use the picture to help.';
     msg.className = 'msg';
     hint.replaceChildren(hintVisual(f));
-    foe.spawn();
-    autoSpeak(app.profile.settings.readAloud, f);
+    stage.spawn();
+    autoSpeak(p.settings.readAloud, f);
   }
 
   function check() {
@@ -64,9 +71,11 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
     if (entry.value === '') return prob.flash('shake');
     const f = s.facts[i];
     if (Number(entry.value) === f.answer) {
-      sfx.good();
+      if (tries === 0) {
+        firstTryRight++;
+        stage.strike({ run: combo.hit() });
+      } else stage.strike();
       prob.flash('good');
-      foe.defeat();
       msg.textContent = `Yes! ${factSolved(f)}`;
       msg.className = 'msg good-text';
       locked = true;
@@ -79,9 +88,9 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
         }, 1100),
       );
     } else {
-      sfx.oops();
+      combo.miss();
+      stage.taunt();
       prob.flash('bad');
-      foe.taunt();
       tries++;
       entry.clear();
       msg.textContent = tries >= 2 ? `It’s ${f.answer}. Type ${f.answer}.` : 'Not quite. Use the picture and try again.';
@@ -91,6 +100,12 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
 
   function finish() {
     pad.destroy();
+    const reward = grant(
+      p,
+      activity('fix', { right: firstTryRight, total: s.facts.length, bestCombo: combo.best, comboHits: combo.hits, foes: stage.zapped }),
+      dayKey(),
+    );
+    app.save();
     body.replaceChildren(
       h(
         'div',
@@ -98,6 +113,7 @@ export const fixScreen: ScreenFn<{ facts: Fact[]; then: Screen }> = (root, app, 
         h('div', { class: 'results-icon', 'aria-hidden': 'true' }, artFor('fixed')),
         h('h1', null, 'All fixed!'),
         h('p', { class: 'results-line' }, 'Those facts will come back in practice so they stick.'),
+        rewardsView(reward),
         h('button', { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go(s.then) }, 'Done'),
       ),
     );

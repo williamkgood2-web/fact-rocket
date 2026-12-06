@@ -1,8 +1,8 @@
 /*
  * Demon Hunter look: a neon concert stage at night, with demons to zap.
- * Only colors, glow and decoration live here; layout stays in style.css.
+ * Only colors, glow and decoration live here; layout stays in style.css and game.css.
  * Everything is scoped to [data-theme='hunter'] (set by setTheme in theme.ts),
- * except the demon and emblem drawings, which only ever appear in this look.
+ * except the hunters' emblem, which only ever appears in this look.
  */
 
 :root[data-theme='hunter'] {
@@ -41,6 +41,23 @@
   --star: #ffd84d;
   --input-bg: #170b38;
   --countdown-bg: rgba(14, 5, 36, 0.94);
+  /* the game layer (game.css) */
+  --gem-ink: #8ff0ff;
+  --gem-bg: rgb(53 214 246 / 0.1);
+  --gold-ink: #ffd987;
+  --gold-bg: #3a2810;
+  --combo: #ffd23f;
+  --combo-hot: #ff7cc8;
+  --stage-bg:
+    radial-gradient(50% 120% at 16% -25%, rgb(255 92 180 / 0.4), transparent 70%),
+    radial-gradient(50% 120% at 84% -25%, rgb(53 214 246 / 0.32), transparent 70%),
+    linear-gradient(180deg, #170a38 0%, #2a1260 78%, #4a2296 78%, #2b1363 100%);
+  --tabs-bg: rgb(34 19 73 / 0.9);
+  --road: #33215f;
+  --road-done: #ffd23f;
+  --ring: #46e39a;
+  --tile-bg: rgb(255 255 255 / 0.06);
+  --scene-bg: radial-gradient(circle at 50% 40%, rgb(123 47 224 / 0.7), rgb(14 5 36 / 0.97) 65%), #0e0524;
   color-scheme: dark;
 }
 
@@ -83,21 +100,6 @@
   background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015)), var(--card);
   border: 1px solid rgb(255 255 255 / 0.09);
   box-shadow: 0 4px 0 var(--edge), 0 10px 30px rgb(0 0 0 / 0.3);
-}
-
-[data-theme='hunter'] .level-tile {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015)), var(--card);
-  border-color: rgb(255 255 255 / 0.06);
-  box-shadow: 0 4px 0 var(--edge);
-}
-
-[data-theme='hunter'] .level-tile.current {
-  border-color: var(--primary);
-  box-shadow: 0 4px 0 var(--edge), 0 0 20px rgb(240 40 143 / 0.4);
-}
-
-[data-theme='hunter'] .level-num {
-  color: var(--primary-ink);
 }
 
 [data-theme='hunter'] .pill {
@@ -167,8 +169,6 @@
 /* ---------- home: the level card is the spotlight ---------- */
 
 [data-theme='hunter'] .level-card {
-  position: relative;
-  margin-top: 72px;
   border-color: rgb(255 92 180 / 0.45);
   box-shadow: 0 4px 0 var(--edge), 0 0 36px rgb(240 40 143 / 0.28);
 }
@@ -179,34 +179,6 @@
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 0 14px rgb(255 92 180 / 0.35));
-}
-
-/* A demon peeking over the top of the level card (it hides behind the card). */
-.peeker {
-  position: absolute;
-  top: -40px;
-  right: 28px;
-  width: 64px;
-  height: 64px;
-  z-index: -1;
-}
-
-.peeker .demon svg {
-  animation: peek 4s ease-in-out infinite;
-}
-
-@keyframes peek {
-  0%,
-  100% {
-    transform: translateY(14px);
-  }
-  30%,
-  70% {
-    transform: translateY(0) rotate(-6deg);
-  }
-  50% {
-    transform: translateY(-2px) rotate(6deg);
-  }
 }
 
 [data-theme='hunter'] .streak {
@@ -275,7 +247,7 @@
 }
 
 [data-theme='hunter'] .countdown {
-  background: radial-gradient(circle at 50% 45%, rgb(123 47 224 / 0.6), rgb(14 5 36 / 0.96) 65%);
+  background: radial-gradient(circle at 50% 45%, rgb(123 47 224 / 0.84), rgb(14 5 36 / 0.97) 65%);
 }
 
 [data-theme='hunter'] .countdown p {
@@ -294,145 +266,164 @@
   box-shadow: inset 0 0 0 1px rgb(255 210 63 / 0.35);
 }
 
-/* ---------- the hunter buddy ---------- */
+/* ---------- the game layer: stage, gems, quests, map, shop ---------- */
 
-.hero-girl {
-  display: block;
-  overflow: visible;
-  filter: drop-shadow(0 0 14px rgb(255 92 180 / 0.35));
+[data-theme='hunter'] :is(.tile, .gem-pill) {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015)), var(--card);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.09), 0 4px 0 var(--edge);
 }
 
-.hero-girl :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up),
-.hero-girl.pose-cheer :is(.hg-eyes-cool, .hg-mouth-cool, .hg-arm-l) {
-  display: none;
+[data-theme='hunter'] .gem-pill {
+  box-shadow: inset 0 0 0 1px rgb(143 240 255 / 0.3), 0 3px 0 var(--edge);
 }
 
-.hero-girl.pose-cheer :is(.hg-eyes-happy, .hg-mouth-happy, .hg-arm-up) {
-  display: inline;
+[data-theme='hunter'] .tabs {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 4px 0 var(--edge), 0 10px 30px rgb(0 0 0 / 0.5);
 }
 
-.results-icon .hero-girl {
-  height: 150px;
-  width: auto;
-  margin: 0 auto;
+[data-theme='hunter'] .tab.on {
+  box-shadow: inset 0 0 0 1px rgb(255 92 180 / 0.5), 0 0 16px rgb(240 40 143 / 0.35);
 }
 
-.results-icon .hero-girl.pose-cheer {
-  animation: hop 1.4s ease-in-out infinite;
+[data-theme='hunter'] .stage {
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.1);
 }
 
-.hero-icon .hero-girl {
-  height: 170px;
-  width: auto;
-  margin: 0 auto;
+[data-theme='hunter'] :is(.combo, .float-text) {
+  text-shadow: 0 0 12px currentColor, 0 2px 0 rgb(0 0 0 / 0.4);
 }
 
-.countdown .hero-girl {
-  height: min(24dvh, 190px);
-  width: auto;
-  margin-bottom: 6px;
-  animation: float 3.2s ease-in-out infinite;
+[data-theme='hunter'] .float-text {
+  color: #fff;
 }
 
-@keyframes hop {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  40% {
-    transform: translateY(-8px);
-  }
-  60% {
-    transform: translateY(-2px);
+[data-theme='hunter'] .rewards {
+  box-shadow: inset 0 0 0 1px rgb(143 240 255 / 0.3);
+}
+
+[data-theme='hunter'] .level-card.charged {
+  animation: charged 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes charged {
+  to {
+    box-shadow: 0 4px 0 var(--edge), 0 0 44px rgb(255 210 63 / 0.55);
+    border-color: rgb(255 210 63 / 0.7);
   }
 }
 
-/* Home: she peeks over the level card (hiding behind it) and says hi. */
-.buddy {
-  position: absolute;
-  left: 6px;
-  top: -80px;
-  width: 88px;
-  z-index: -1;
-}
-
-.buddy .hero-girl {
-  width: 100%;
-  height: auto;
-}
-
-.level-card .bubble {
-  position: absolute;
-  left: 100px;
-  bottom: calc(100% + 10px);
-  max-width: min(300px, calc(100% - 200px));
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 16px;
-  background: #fff;
-  color: #1d0a40;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 1.25;
-  text-align: left;
+[data-theme='hunter'] .hello .bubble {
   box-shadow: 0 0 18px rgb(255 92 180 / 0.4);
 }
 
-.level-card .bubble::before {
-  content: '';
-  position: absolute;
-  left: -7px;
-  bottom: 10px;
-  border-style: solid;
-  border-width: 7px 8px 7px 0;
-  border-color: transparent #fff transparent transparent;
+[data-theme='hunter'] .meter {
+  background: rgb(255 255 255 / 0.1);
 }
 
-/* Practice: she pops up in the bottom corner to cheer each zapped demon. */
-.foe-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
+[data-theme='hunter'] .meter-fill {
+  background: linear-gradient(90deg, #35d6f6, #ffd23f);
+  box-shadow: 0 0 10px rgb(255 210 63 / 0.6);
 }
 
-.ally {
-  position: absolute;
-  left: 4px;
-  bottom: 0;
-  height: clamp(90px, 17dvh, 150px);
-  aspect-ratio: 140 / 180;
-  opacity: 0;
-  transform-origin: bottom center;
+[data-theme='hunter'] .power.full .meter-fill {
+  background: linear-gradient(90deg, #ffb01f, #ffe27a);
+  box-shadow: 0 0 14px rgb(255 210 63 / 0.9);
 }
 
-.ally .hero-girl {
-  width: 100%;
-  height: 100%;
+[data-theme='hunter'] .power.full .power-hint {
+  color: var(--warn-ink);
 }
 
-.ally.show {
-  animation: ally-pop 1s ease-out both;
+[data-theme='hunter'] :is(.gift.locked, .gift.opened) {
+  background: rgb(255 255 255 / 0.06);
 }
 
-@keyframes ally-pop {
-  0% {
-    opacity: 0;
-    transform: translateY(24px) scale(0.8);
-  }
-  18% {
-    opacity: 1;
-    transform: translateY(0) scale(1.06);
-  }
-  30%,
-  80% {
-    opacity: 1;
-    transform: none;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(16px);
-  }
+[data-theme='hunter'] .gift {
+  box-shadow: inset 0 0 0 1px rgb(255 210 63 / 0.35);
+}
+
+[data-theme='hunter'] .gift.ready {
+  box-shadow: 0 0 0 2px var(--star), 0 0 26px rgb(255 210 63 / 0.7);
+}
+
+[data-theme='hunter'] .day i {
+  background: rgb(255 255 255 / 0.1);
+}
+
+[data-theme='hunter'] .day.on i {
+  background: linear-gradient(135deg, #ffd23f, #ff9f1a);
+  color: #2a1300;
+  box-shadow: 0 0 10px rgb(255 210 63 / 0.6);
+}
+
+[data-theme='hunter'] .day.today i {
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--primary);
+}
+
+[data-theme='hunter'] .road.done {
+  filter: drop-shadow(0 0 6px rgb(255 210 63 / 0.8));
+}
+
+[data-theme='hunter'] .zone span {
+  background: linear-gradient(135deg, #ff5cb4, #b81ab0);
+  box-shadow: 0 3px 0 #6e0a45, 0 0 18px rgb(240 40 143 / 0.45);
+}
+
+[data-theme='hunter'] .stop-disc {
+  color: var(--primary-ink);
+  box-shadow: 0 5px 0 var(--edge);
+}
+
+[data-theme='hunter'] .stop.passed .stop-disc {
+  color: #fff;
+  box-shadow: 0 5px 0 var(--edge), 0 0 16px rgb(240 40 143 / 0.5);
+}
+
+[data-theme='hunter'] .stop.here .stop-disc {
+  box-shadow: 0 5px 0 var(--edge), 0 0 22px rgb(255 210 63 / 0.7);
+}
+
+[data-theme='hunter'] .stop.locked .stop-disc {
+  background: #241548;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+[data-theme='hunter'] .stop.locked .demon {
+  filter: brightness(0) invert(1) opacity(0.18);
+}
+
+[data-theme='hunter'] .tile.on {
+  border-color: var(--good);
+  box-shadow: 0 4px 0 var(--edge), 0 0 14px rgb(70 227 154 / 0.4);
+}
+
+[data-theme='hunter'] .tile.trying {
+  border-color: var(--primary);
+  box-shadow: 0 4px 0 var(--edge), 0 0 14px rgb(240 40 143 / 0.5);
+}
+
+[data-theme='hunter'] .foe-card {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.015)), var(--card);
+  box-shadow: 0 4px 0 var(--edge);
+}
+
+[data-theme='hunter'] .foe-card.unseen {
+  background: rgb(255 255 255 / 0.03);
+  border: 2px dashed rgb(255 255 255 / 0.2);
+  box-shadow: none;
+}
+
+[data-theme='hunter'] :is(.foe-card, .foe-big).unseen .demon {
+  filter: brightness(0) invert(1) opacity(0.2);
+}
+
+[data-theme='hunter'] .card .stat {
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: none;
+}
+
+[data-theme='hunter'] .strike-title {
+  text-shadow: 0 0 20px #ff5cb4, 0 0 50px #f0288f;
 }
 
 /* ---------- the hunters' emblem ---------- */
@@ -457,253 +448,6 @@
 
 .em-glow {
   fill: rgb(255 92 180 / 0.22);
-}
-
-.em-spark {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: twinkle 1.8s ease-in-out infinite;
-}
-
-.em-spark.s2 {
-  animation-delay: 0.6s;
-}
-
-.em-spark.s3 {
-  animation-delay: 1.2s;
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.3;
-    transform: scale(0.5);
-  }
-}
-
-/* ---------- demons ---------- */
-
-.foe {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: clamp(50px, 9dvh, 78px);
-  aspect-ratio: 1;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.demon {
-  position: absolute;
-  inset: 0;
-  --d-body: #6b3fe0;
-  --d-horn: #ff4fae;
-  --d-glow: #ff8fd8;
-  filter: drop-shadow(0 0 8px var(--d-glow));
-}
-
-.demon.v1 {
-  --d-body: #2f62e8;
-  --d-horn: #4fe3ff;
-  --d-glow: #8ff0ff;
-}
-
-.demon.v2 {
-  --d-body: #148c7a;
-  --d-horn: #ffd23f;
-  --d-glow: #9effd8;
-}
-
-.demon.v3 {
-  --d-body: #a3238f;
-  --d-horn: #ffb03f;
-  --d-glow: #ffc2f0;
-}
-
-.demon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  animation: bob 2.4s ease-in-out infinite;
-}
-
-.d-body {
-  fill: var(--d-body);
-}
-
-.d-horn {
-  fill: var(--d-horn);
-}
-
-.d-mark {
-  fill: none;
-  stroke: var(--d-glow);
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.d-eye {
-  fill: #fff6a8;
-}
-
-.d-pupil {
-  fill: #1a0838;
-}
-
-.d-mouth {
-  fill: none;
-  stroke: #1a0838;
-  stroke-width: 3;
-  stroke-linecap: round;
-}
-
-.d-fang {
-  fill: #fff;
-}
-
-.demon.spawn {
-  animation: demon-in 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-
-.demon.taunt {
-  animation: demon-taunt 0.6s ease-in-out;
-}
-
-.demon.zapped {
-  animation: demon-zapped 0.55s ease-in forwards;
-}
-
-@keyframes bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
-@keyframes demon-in {
-  from {
-    transform: scale(0) rotate(-25deg);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-
-@keyframes demon-taunt {
-  20% {
-    transform: rotate(-14deg) scale(1.08);
-  }
-  40% {
-    transform: rotate(12deg) scale(1.08);
-  }
-  60% {
-    transform: rotate(-8deg);
-  }
-  80% {
-    transform: rotate(5deg);
-  }
-}
-
-@keyframes demon-zapped {
-  0% {
-    transform: none;
-    filter: drop-shadow(0 0 8px var(--d-glow)) brightness(1);
-  }
-  25% {
-    transform: scale(1.15) rotate(-8deg);
-    filter: drop-shadow(0 0 14px #fff) brightness(2.2);
-  }
-  100% {
-    transform: scale(0.1) rotate(200deg);
-    opacity: 0;
-    filter: drop-shadow(0 0 14px #fff) brightness(2.5);
-  }
-}
-
-/* The sword slash and sparkles when a demon is zapped. */
-.zap {
-  position: absolute;
-  inset: 0;
-}
-
-.zap .slash {
-  position: absolute;
-  left: -30%;
-  top: 50%;
-  width: 160%;
-  height: 5px;
-  margin-top: -2.5px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, transparent, #fff 30%, #8ff0ff 60%, transparent);
-  box-shadow: 0 0 12px #8ff0ff, 0 0 24px #ff5cb4;
-  transform: rotate(-35deg) scaleX(0);
-  animation: slash 0.3s ease-out forwards;
-}
-
-.zap .spark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  margin: -0.5em 0 0 -0.35em;
-  font-size: 18px;
-  line-height: 1;
-  color: #ffd23f;
-  text-shadow: 0 0 8px currentColor;
-  animation: spark 0.6s ease-out 0.08s both;
-}
-
-.zap .spark:nth-child(odd) {
-  color: #ff8fd8;
-}
-
-.zap .spark:nth-child(3n) {
-  color: #8ff0ff;
-}
-
-@keyframes slash {
-  0% {
-    transform: rotate(-35deg) scaleX(0);
-    opacity: 1;
-  }
-  60% {
-    transform: rotate(-35deg) scaleX(1);
-    opacity: 1;
-  }
-  100% {
-    transform: rotate(-35deg) scaleX(1);
-    opacity: 0;
-  }
-}
-
-@keyframes spark {
-  from {
-    transform: rotate(var(--a)) translateX(0) scale(1.2);
-    opacity: 1;
-  }
-  to {
-    transform: rotate(var(--a)) translateX(48px) scale(0.3);
-    opacity: 0;
-  }
 }
 
 /* ---------- photocards (the sticker book in this look) ---------- */
@@ -766,32 +510,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .emblem,
-  .em-spark,
-  .results-icon .hero-girl.pose-cheer,
-  .countdown .hero-girl,
-  .demon svg,
-  .peeker .demon svg,
   [data-theme='hunter'] .sticker.earned::after {
     animation: none;
-  }
-  .demon.spawn,
-  .demon.taunt {
-    animation: none;
-  }
-  .ally.show {
-    animation: ally-fade 1s linear both;
-  }
-  @keyframes ally-fade {
-    0%,
-    100% {
-      opacity: 0;
-    }
-    15%,
-    80% {
-      opacity: 1;
-    }
-  }
-  .demon.zapped {
-    animation: demon-zapped 0.3s linear forwards;
   }
 }

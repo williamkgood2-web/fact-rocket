@@ -1,5 +1,19 @@
 /** Saved data: players, settings and progress, kept in this browser's localStorage. */
-import { bumpStreak, recordAnswer, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
+import { bumpStreak, currentStreak, factStatus, knowsFast, recordAnswer, weakFacts, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
+import {
+  advanceQuests,
+  allQuestsDone,
+  chestCoins,
+  coinsFor,
+  levelPower,
+  newDaily,
+  sumCoins,
+  welcomeGift,
+  type Activity,
+  type Daily,
+  type Quest,
+  type RewardLine,
+} from './rewards';
 import { DEFAULT_TRACK, TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
 import { DEFAULT_THEME, isTheme, type ThemeId } from './theme';
 
@@ -29,7 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
 export interface TestRecord {
   at: string;
   levelId: string;
-  mode: 'test' | 'practice' | 'placement' | 'sprint' | 'review';
+  mode: 'test' | 'practice' | 'placement' | 'sprint' | 'review' | 'rush';
   total: number;
   correct: number;
   seconds: number;
@@ -59,10 +73,26 @@ export interface Profile {
   facts: Record<string, FactStat>;
   history: TestRecord[];
   streak: Streak;
+  /** Gems she can spend in the shop. */
+  coins: number;
+  /** Every gem she has ever earned. */
+  earned: number;
+  /** A welcome gift waiting to be announced: players from before gems existed get one, once. */
+  welcome?: number;
+  /** Shop items she owns: item id → when she got it. */
+  owned: Record<string, string>;
+  /** What her hunter (or rocket) has on: slot → the item's value ("hair" → "galaxy"). See shop.ts. */
+  wearing: Record<string, string>;
+  /** Today's quests and gift. */
+  daily: Daily | null;
+  /** Most foes zapped in one Rush, per level. */
+  rushBest: Record<string, number>;
+  /** Lifetime tallies for photocards and the book of foes: zaps, combo (longest), golden, gifts, bought, waves, and "z:<foe>" per kind of foe. */
+  counts: Record<string, number>;
 }
 
 export interface AppData {
-  version: 2;
+  version: 3;
   profiles: Profile[];
   activeId: string | null;
 }
@@ -103,6 +133,14 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
     facts: p.facts ?? {},
     history: p.history ?? [],
     streak: p.streak ?? { count: 0, lastDay: null },
+    coins: Math.max(0, Math.round(p.coins ?? 0)),
+    earned: Math.max(0, Math.round(p.earned ?? p.coins ?? 0)),
+    welcome: p.welcome || undefined,
+    owned: p.owned ?? {},
+    wearing: p.wearing ?? {},
+    daily: p.daily ?? null,
+    rushBest: p.rushBest ?? {},
+    counts: p.counts ?? {},
   };
 }
 
@@ -134,13 +172,37 @@ function upgradeToV2(p: Partial<Profile>): Partial<Profile> {
   };
 }
 
-const DATA_VERSION = 2;
+/**
+ * Version 3: the game layer (gems, shop, quests). Players who were already playing get a welcome
+ * gift for the stars, photocards and fast facts they earned before gems existed, and the facts they
+ * already know fast are marked, so only facts mastered from now on are celebrated as new.
+ */
+function upgradeToV3(p: Partial<Profile>): Partial<Profile> {
+  const speedMs = (p.settings?.slowSeconds ?? DEFAULT_SETTINGS.slowSeconds) * 1000;
+  const facts: Record<string, FactStat> = {};
+  let fast = 0;
+  for (const [key, stat] of Object.entries(p.facts ?? {})) {
+    const known = knowsFast(factStatus(stat, speedMs));
+    if (known) fast++;
+    facts[key] = known ? { ...stat, m: 1 } : stat;
+  }
+  const stars = Object.values(p.stars ?? {}).reduce((a, b) => a + b, 0);
+  const gift = p.history?.length ? welcomeGift(stars, Object.keys(p.stickers ?? {}).length, fast) : 0;
+  return { ...p, facts, coins: gift, earned: gift, welcome: gift || undefined };
+}
+
+const DATA_VERSION = 3;
 
 export function parseData(text: string): AppData {
   const raw = JSON.parse(text) as { version?: number; profiles?: Partial<Profile>[]; activeId?: string | null };
   if (!raw || !Array.isArray(raw.profiles)) throw new Error('Not a Fact Rocket backup');
-  const old = (raw.version ?? 1) < DATA_VERSION;
-  const profiles = raw.profiles.map((p) => normalizeProfile(old ? upgradeToV2(p) : p));
+  const from = raw.version ?? 1;
+  const upgrade = (p: Partial<Profile>) => {
+    if (from < 2) p = upgradeToV2(p);
+    if (from < 3) p = upgradeToV3(p);
+    return p;
+  };
+  const profiles = raw.profiles.map((p) => normalizeProfile(upgrade(p)));
   const activeId = profiles.some((p) => p.id === raw.activeId) ? raw.activeId! : (profiles[0]?.id ?? null);
   return { version: DATA_VERSION, profiles, activeId };
 }
@@ -194,6 +256,24 @@ function addHistory(p: Profile, r: TestRecord) {
   if (p.history.length > HISTORY_LIMIT) p.history.splice(0, p.history.length - HISTORY_LIMIT);
 }
 
+/**
+ * Saves her answers into the fact stats. Returns how many facts she knew fast for the very first
+ * time (a time only counts when the answer was right, so a wrong answer never changes her speed).
+ */
+function recordFacts(p: Profile, results: AnswerResult[]): number {
+  const speedMs = p.settings.slowSeconds * 1000;
+  let mastered = 0;
+  for (const r of results) {
+    const stat = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+    if (!stat.m && knowsFast(factStatus(stat, speedMs))) {
+      stat.m = 1;
+      mastered++;
+    }
+    p.facts[r.fact.key] = stat;
+  }
+  return mastered;
+}
+
 export function applyTestResult(
   p: Profile,
   level: Level,
@@ -202,8 +282,9 @@ export function applyTestResult(
   outcome: TestOutcome,
   seconds: number,
   today: string,
-): { unlockedNext: Level | null; newBest: boolean } {
-  for (const r of results) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.ms);
+): { unlockedNext: Level | null; newBest: boolean; mastered: number; firstPass: boolean; newStars: number } {
+  const mastered = recordFacts(p, results);
+  const hadStars = p.stars[level.id] ?? 0;
   addHistory(p, {
     at: new Date().toISOString(),
     levelId: level.id,
@@ -213,7 +294,7 @@ export function applyTestResult(
     seconds,
     passed: outcome.passed,
   });
-  p.stars[level.id] = Math.max(p.stars[level.id] ?? 0, outcome.stars);
+  p.stars[level.id] = Math.max(hadStars, outcome.stars);
   p.streak = bumpStreak(p.streak, today);
 
   let newBest = false;
@@ -232,11 +313,13 @@ export function applyTestResult(
     unlockedNext = t.levels[index + 1];
     p.selectedLevelId = unlockedNext.id;
   }
-  return { unlockedNext, newBest };
+  // Two stars is a pass, so fewer than two until now means this is the first time she passed it.
+  return { unlockedNext, newBest, mastered, firstPass: outcome.passed && hadStars < 2, newStars: Math.max(0, outcome.stars - hadStars) };
 }
 
-export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult[], today: string, mode: 'practice' | 'review' = 'practice'): void {
-  for (const r of firstTries) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+/** Saves a practice or fix-it round. Returns how many facts she mastered for the first time. */
+export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult[], today: string, mode: 'practice' | 'review' = 'practice'): number {
+  const mastered = recordFacts(p, firstTries);
   addHistory(p, {
     at: new Date().toISOString(),
     levelId: level.id,
@@ -247,16 +330,17 @@ export function applyPractice(p: Profile, level: Level, firstTries: AnswerResult
     passed: true,
   });
   p.streak = bumpStreak(p.streak, today);
+  return mastered;
 }
 
 /**
  * Result of the "Find my level" warm-up. Opens every level up to the placed one (never locks
  * anything she already had), marks the ones she skipped past, and records her answers.
  */
-export function applyPlacement(p: Profile, placedIndex: number, answers: AnswerResult[], today: string): void {
+export function applyPlacement(p: Profile, placedIndex: number, answers: AnswerResult[], today: string): number {
   const t = trackOf(p);
   const index = Math.max(0, Math.min(placedIndex, t.levels.length - 1));
-  for (const r of answers) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+  const mastered = recordFacts(p, answers);
   for (const l of t.levels.slice(0, index)) if (!p.stars[l.id]) p.skipped[l.id] = true;
   p.unlocked[t.id] = Math.max(unlockedIndex(p), index);
   p.selectedLevelId = t.levels[index].id;
@@ -270,6 +354,7 @@ export function applyPlacement(p: Profile, placedIndex: number, answers: AnswerR
     passed: true,
   });
   p.streak = bumpStreak(p.streak, today);
+  return mastered;
 }
 
 export const SPRINT_SECONDS = 60;
@@ -280,8 +365,8 @@ export function applySprint(
   level: Level,
   results: AnswerResult[],
   today: string,
-): { score: number; prevBest: number | null; newBest: boolean } {
-  for (const r of results) p.facts[r.fact.key] = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
+): { score: number; prevBest: number | null; newBest: boolean; mastered: number } {
+  const mastered = recordFacts(p, results);
   const score = results.filter((r) => r.correct).length;
   const prevBest = p.sprintBest[level.id] ?? null;
   const newBest = score > 0 && (prevBest == null || score > prevBest);
@@ -296,7 +381,36 @@ export function applySprint(
     passed: newBest && prevBest != null,
   });
   p.streak = bumpStreak(p.streak, today);
-  return { score, prevBest, newBest };
+  return { score, prevBest, newBest, mastered };
+}
+
+/**
+ * Saves a Rush. Her score is the foes she zapped before running out of hearts; results holds her
+ * first answer to each fact (a foe she zaps on the second try still counts for the score, not the stats).
+ */
+export function applyRush(
+  p: Profile,
+  level: Level,
+  results: AnswerResult[],
+  score: number,
+  seconds: number,
+  today: string,
+): { score: number; prevBest: number | null; newBest: boolean; mastered: number } {
+  const mastered = recordFacts(p, results);
+  const prevBest = p.rushBest[level.id] ?? null;
+  const newBest = score > 0 && (prevBest == null || score > prevBest);
+  if (newBest) p.rushBest[level.id] = score;
+  addHistory(p, {
+    at: new Date().toISOString(),
+    levelId: level.id,
+    mode: 'rush',
+    total: results.length,
+    correct: results.filter((r) => r.correct).length,
+    seconds,
+    passed: newBest && prevBest != null,
+  });
+  p.streak = bumpStreak(p.streak, today);
+  return { score, prevBest, newBest, mastered };
 }
 
 /** Every fact in the levels she has open, across her skill sets (deduplicated), for the fix-it review. */
@@ -325,4 +439,96 @@ export function switchTrack(p: Profile, trackId: string, levelId?: string): void
   if (!p.tracks.includes(t.id)) p.tracks.push(t.id);
   p.trackId = t.id;
   p.selectedLevelId = levelId ?? t.levels[unlockedIn(p, t.id)].id;
+}
+
+// ---------- the game layer: gems, quests, the daily gift ----------
+
+const speedMs = (p: Profile) => p.settings.slowSeconds * 1000;
+
+/** How much of her current level she knows fast (the shield on the home screen). */
+export function activePower(p: Profile): { have: number; need: number } {
+  return levelPower(activeLevel(p).level.facts, p.facts, speedMs(p));
+}
+
+/** Today's quests, made fresh the first time she plays each day. */
+export function ensureDaily(p: Profile, today: string): Daily {
+  if (!p.daily || p.daily.day !== today) {
+    const power = activePower(p);
+    p.daily = newDaily(today, p.id, {
+      fix: weakFacts(openFacts(p), p.facts, speedMs(p)).length > 0,
+      master: power.need - power.have >= 3,
+    });
+  }
+  return p.daily;
+}
+
+export interface Reward {
+  /** Gems earned this round, finished quests included. */
+  coins: number;
+  lines: RewardLine[];
+  /** Facts she knew fast for the first time. */
+  mastered: number;
+  /** Quests this round finished. */
+  quests: Quest[];
+  /** This round finished the last quest: today's gift is ready to open. */
+  giftReady: boolean;
+}
+
+/** Pays out a finished round: gems for what she did, quest progress, and the lifetime tallies. */
+export function grant(p: Profile, a: Activity, today: string): Reward {
+  const daily = ensureDaily(p, today);
+  const wasDone = allQuestsDone(daily);
+  const lines = coinsFor(a);
+  const quests = advanceQuests(daily, a);
+  for (const q of quests) lines.push({ kind: 'quest', coins: q.reward });
+  const coins = sumCoins(lines);
+  p.coins += coins;
+  p.earned += coins;
+  const c = p.counts;
+  c.zaps = (c.zaps ?? 0) + a.right;
+  c.combo = Math.max(c.combo ?? 0, a.bestCombo);
+  c.golden = (c.golden ?? 0) + (a.golden ?? 0);
+  if (a.mode === 'rush') c.waves = Math.max(c.waves ?? 0, a.waves ?? 0);
+  for (const [kind, n] of Object.entries(a.foes ?? {})) c[`z:${kind}`] = (c[`z:${kind}`] ?? 0) + n;
+  return { coins, lines, mastered: a.mastered, quests, giftReady: !wasDone && allQuestsDone(daily) && !daily.opened };
+}
+
+/** Gems waiting in today's gift, or 0 if the quests aren't done or she already opened it. */
+export function giftWaiting(p: Profile, today: string): number {
+  const d = p.daily;
+  if (!d || d.day !== today || d.opened || !allQuestsDone(d)) return 0;
+  return chestCoins(currentStreak(p.streak, today));
+}
+
+/** Opens today's gift. Returns the gems inside (0 if there was nothing to open). */
+export function openGift(p: Profile, today: string): number {
+  const coins = giftWaiting(p, today);
+  if (!coins || !p.daily) return 0;
+  p.daily.opened = true;
+  p.coins += coins;
+  p.earned += coins;
+  p.counts.gifts = (p.counts.gifts ?? 0) + 1;
+  return coins;
+}
+
+/** Wipes everything she has earned (stars, cards, gems, items, stats) but keeps her settings and skill sets. */
+export function clearProgress(p: Profile): void {
+  Object.assign(p, {
+    stars: {},
+    bestSeconds: {},
+    sprintBest: {},
+    rushBest: {},
+    stickers: {},
+    skipped: {},
+    facts: {},
+    history: [],
+    streak: { count: 0, lastDay: null },
+    coins: 0,
+    earned: 0,
+    welcome: undefined,
+    owned: {},
+    wearing: {},
+    daily: null,
+    counts: {},
+  });
 }

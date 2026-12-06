@@ -1,11 +1,16 @@
-/** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints. */
-import { demon, DEMON_VARIANTS, heroGirl } from './art';
-import { h, pulse } from './dom';
+/** Reusable kid-facing pieces: number pad, answer entry, problem display, ten-frame hints, gems and tabs. */
+import type { App, Screen } from './app';
+import { gem } from './art';
+import { h, pulse, starsView } from './dom';
 import { blocksPlan, takeAwayDots } from './engine';
+import { countUp } from './fx';
+import { prizesWaiting } from './shop';
+import { sfx } from './sound';
 import { canSpeak, speak } from './speech';
 import { stickerLook, type Sticker } from './stickers';
 import { factSpeech, factText, type Fact } from './skills';
-import { theme, words } from './theme';
+import type { Reward } from './store';
+import { countdownArt, rewardText, theme, words } from './theme';
 
 export interface NumPad {
   el: HTMLElement;
@@ -261,68 +266,93 @@ export function newStickersView(stickers: Sticker[]): HTMLElement | null {
   );
 }
 
-export interface Foe {
-  el: HTMLElement;
-  /** A new demon pops in (call when a problem is shown). */
-  spawn(): void;
-  /** Right answer: the demon gets zapped and sparkles away. */
-  defeat(): void;
-  /** Wrong answer: the demon wiggles and giggles. */
-  taunt(): void;
+/** 3, 2, 1, Go! over the whole screen. Returns its timers, so a screen can clear them if she leaves. */
+export function countdown(parent: HTMLElement, line: string, onGo: () => void): number[] {
+  const num = h('div', { class: 'countdown-num' }, '3');
+  const el = h('div', { class: 'countdown', 'aria-live': 'assertive' }, countdownArt(), h('p', null, line), num);
+  parent.append(el);
+  const steps = ['3', '2', '1', words().go];
+  const timers = steps.map((label, n) =>
+    window.setTimeout(() => {
+      num.textContent = label;
+      pulse(num, 'pop');
+      if (n < 3) sfx.tick();
+      else sfx.go();
+    }, n * 800),
+  );
+  timers.push(
+    window.setTimeout(() => {
+      el.remove();
+      onGo();
+    }, steps.length * 800),
+  );
+  return timers;
+}
+
+// ---------- gems and rewards ----------
+
+/** A gem with a number: her balance, a price, a prize. */
+export function gemsView(n: number, o: { plus?: boolean; cls?: string } = {}): HTMLElement {
+  return h('span', { class: `gems ${o.cls ?? ''}` }, gem(), h('b', null, `${o.plus ? '+' : ''}${n}`));
+}
+
+/** "What you earned" for a finish card: the gems counting up, and what they were for. */
+export function rewardsView(r: Reward): HTMLElement | null {
+  if (!r.coins) return null;
+  const total = h('b', null, '+0');
+  countUp(total, r.coins, { prefix: '+', delay: 350 });
+  return h(
+    'div',
+    { class: 'rewards' },
+    h('p', { class: 'rewards-total gems', 'aria-label': `${r.coins} gems earned` }, gem(), total),
+    h(
+      'ul',
+      { class: 'rewards-lines' },
+      r.lines.map((l) => {
+        const t = rewardText(l);
+        return h('li', null, h('span', { class: 'rl-icon', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'rl-text' }, t.text), h('b', null, `+${l.coins}`));
+      }),
+    ),
+    r.giftReady ? h('p', { class: 'badge gift-ready' }, '🎁 All done for today! Your gift is waiting at home.') : null,
+  );
 }
 
 /**
- * A little demon in the corner of the problem card, in the Demon Hunter look only.
- * Each right answer zaps it; a new one (in a new color) appears with the next problem.
- * With ally, the hunter buddy also pops up in the bottom corner to cheer each zap.
+ * Stars that pop in one at a time, each with its own note.
+ * Returns the timers too, so a screen can clear them if she leaves early.
  */
-export function foeView(o: { ally?: boolean } = {}): Foe {
-  const el = h('div', { class: 'foe-layer', 'aria-hidden': 'true' });
-  if (theme() !== 'hunter') {
-    el.hidden = true;
-    return { el, spawn() {}, defeat() {}, taunt() {} };
-  }
-  const spot = h('div', { class: 'foe' });
-  const ally = o.ally ? h('div', { class: 'ally' }, heroGirl('cheer')) : null;
-  el.append(spot);
-  if (ally) el.append(ally);
-  let n = Math.floor(Math.random() * DEMON_VARIANTS);
-  return {
-    el,
-    spawn() {
-      n = (n + 1) % DEMON_VARIANTS;
-      // A zapped demon finishes sparkling away on its own while the new one pops in.
-      spot.querySelectorAll('.demon:not(.zapped)').forEach((x) => x.remove());
-      const d = h('div', { class: `demon v${n}` });
-      d.append(demon());
-      spot.append(d);
-      pulse(d, 'spawn');
-    },
-    defeat() {
-      if (ally) pulse(ally, 'show');
-      const d = spot.querySelector<HTMLElement>('.demon');
-      if (!d || d.classList.contains('zapped')) return;
-      d.classList.remove('spawn', 'taunt');
-      d.classList.add('zapped');
-      const burst = h(
-        'div',
-        { class: 'zap' },
-        h('span', { class: 'slash' }),
-        Array.from({ length: 8 }, (_, i) => {
-          const spark = h('span', { class: 'spark' }, '✦');
-          spark.style.setProperty('--a', `${i * 45 + 20}deg`);
-          return spark;
-        }),
-      );
-      spot.append(burst);
-      window.setTimeout(() => {
-        d.remove();
-        burst.remove();
-      }, 650);
-    },
-    taunt() {
-      const d = spot.querySelector<HTMLElement>('.demon');
-      if (d) pulse(d, 'taunt');
-    },
-  };
+export function starsReveal(n: number, cls = 'huge', startMs = 250): { el: HTMLElement; timers: number[] } {
+  const el = starsView(n, 3, `${cls} reveal`);
+  const timers = Array.from({ length: n }, (_, i) => window.setTimeout(() => sfx.star(i), startMs + i * 320));
+  el.style.setProperty('--reveal-start', `${startMs}ms`);
+  return { el, timers };
+}
+
+// ---------- the tab bar ----------
+
+export type Tab = 'home' | 'map' | 'shop' | 'cards';
+
+/** The bar at the bottom of the main screens: home, the map, her hero's shop, and her collection. */
+export function tabBar(app: App, active: Tab): HTMLElement {
+  const w = words();
+  const tab = (id: Tab, icon: string, label: string, to: Screen, dot = false) =>
+    h(
+      'button',
+      {
+        class: `tab ${id === active ? 'on' : ''}`,
+        type: 'button',
+        'aria-current': id === active ? 'page' : undefined,
+        onclick: () => id !== active && app.go(to),
+      },
+      h('span', { class: 'tab-icon', 'aria-hidden': 'true' }, icon, dot ? h('i', { class: 'tab-dot' }) : null),
+      h('span', { class: 'tab-label' }, label),
+    );
+  return h(
+    'nav',
+    { class: 'tabs', 'aria-label': 'Main' },
+    tab('home', '🏠', 'Home', { name: 'home' }),
+    tab('map', w.levelsIcon, 'Map', { name: 'levels' }),
+    tab('shop', w.shopIcon, `My ${w.hero}`, { name: 'shop' }, prizesWaiting(app.profile, theme()).length > 0),
+    tab('cards', w.stickersIcon, w.cardsTab, { name: 'stickers' }),
+  );
 }
