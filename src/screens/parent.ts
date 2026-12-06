@@ -2,7 +2,7 @@ import type { ScreenFn } from '../app';
 import { fmtTime, h } from '../dom';
 import { currentStreak, dayKey, factStatus, SPEED_STEP_MS, weakFacts, type FactStatus } from '../engine';
 import { factSolved, makeFact, TRACKS, getTrack, type Fact } from '../skills';
-import { openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
+import { clearProgress, openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
 import { setTheme, THEMES, type ThemeId } from '../theme';
 import { canSpeak, speak } from '../speech';
@@ -21,6 +21,7 @@ const MODE_LABEL: Record<TestRecord['mode'], string> = {
   practice: 'Practice',
   review: 'Fix-it review',
   sprint: 'Beat my score',
+  rush: 'Rush',
   placement: 'Warm-up (placed here)',
 };
 
@@ -337,7 +338,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
   };
   const resetProgress = () => {
     if (!confirm(`Clear ${p.name}'s stars, stickers, scores, history and fact map? Settings stay. This can’t be undone.`)) return;
-    Object.assign(p, { stars: {}, bestSeconds: {}, sprintBest: {}, stickers: {}, skipped: {}, facts: {}, history: [], streak: { count: 0, lastDay: null } });
+    clearProgress(p);
     app.save();
     reload();
   };

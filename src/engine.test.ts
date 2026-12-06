@@ -241,9 +241,9 @@ describe('beat my score', () => {
 
   it('keeps the best score per level and says when she beat it', () => {
     const p = newProfile('Test', '🦊');
-    expect(applySprint(p, level, run(8, 2), '2026-12-03')).toEqual({ score: 8, prevBest: null, newBest: true });
-    expect(applySprint(p, level, run(6, 0), '2026-12-03')).toEqual({ score: 6, prevBest: 8, newBest: false });
-    expect(applySprint(p, level, run(11, 1), '2026-12-03')).toEqual({ score: 11, prevBest: 8, newBest: true });
+    expect(applySprint(p, level, run(8, 2), '2026-12-03')).toMatchObject({ score: 8, prevBest: null, newBest: true });
+    expect(applySprint(p, level, run(6, 0), '2026-12-03')).toMatchObject({ score: 6, prevBest: 8, newBest: false });
+    expect(applySprint(p, level, run(11, 1), '2026-12-03')).toMatchObject({ score: 11, prevBest: 8, newBest: true });
     expect(p.sprintBest[level.id]).toBe(11);
   });
 });
