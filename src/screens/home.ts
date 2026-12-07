@@ -280,7 +280,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
       root,
       [
         h('div', { class: 'popup-art', 'aria-hidden': 'true' }, heroFig('cheer')),
-        h('h2', null, 'Fact Rocket leveled up!'),
+        h('h2', null, 'Fact Hunter leveled up!'),
         h(
           'ul',
           { class: 'news' },

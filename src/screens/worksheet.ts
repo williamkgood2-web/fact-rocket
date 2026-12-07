@@ -50,7 +50,7 @@ export const worksheetScreen: ScreenFn<{ profileId: string }> = (root, app, s) =
       h(
         'header',
         { class: 'sheet-top' },
-        h('div', null, h('b', { class: 'sheet-title' }, key ? 'Answer key' : 'Fact Rocket'), h('span', { class: 'sheet-sub' }, title())),
+        h('div', null, h('b', { class: 'sheet-title' }, key ? 'Answer key' : 'Fact Hunter'), h('span', { class: 'sheet-sub' }, title())),
         key
           ? null
           : h(
