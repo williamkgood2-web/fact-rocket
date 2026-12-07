@@ -43,7 +43,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
     ? `All done for today, ${p.name}! Open your gift!`
     : weak.length
       ? w.fixLine(p.name)
-      : open && !passed
+      : full && open && !passed
         ? w.fullLine(p.name)
         : streak >= 2
           ? `${streak} days in a row, ${p.name}! You're on fire!`

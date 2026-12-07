@@ -1,6 +1,6 @@
 import type { ScreenFn } from '../app';
 import { confetti, confirmBox, h, pulse } from '../dom';
-import { buildTest, dayKey, type AnswerResult } from '../engine';
+import { buildTest, dayKey, STORY_TIME, type AnswerResult } from '../engine';
 import { activity, comboTracker } from '../rewards';
 import { factSolved, type Fact } from '../skills';
 import { sfx } from '../sound';
@@ -121,7 +121,7 @@ export const rushScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     const f = fact();
     // Word problems take reading; the boss gets a little longer too.
     const warm = zaps < WAVE ? WARM_UP - (WARM_UP - 1) * (zaps / WAVE) : 1;
-    limit = Math.max(floorMs, startMs * SPEED_UP ** zaps) * warm * (f.story ? 2.5 : 1) * (boss ? 1.4 : 1);
+    limit = Math.max(floorMs, startMs * SPEED_UP ** zaps) * warm * (f.story ? STORY_TIME : 1) * (boss ? 1.4 : 1);
     prob.setFact(f);
     entry.clear();
     stage.spawn({ boss, raid: waves });

@@ -20,6 +20,10 @@ export type FactStatus = 'new' | 'missed' | 'veryslow' | 'slow' | 'fast' | 'supe
 
 /** How many more seconds each speed color gets than the one before it. */
 export const SPEED_STEP_MS = 2000;
+/** A word problem has to be read first: wherever speed counts, it gets this many times longer. */
+export const STORY_TIME = 2.5;
+/** The speed setting as it applies to one fact. */
+export const speedFor = (f: { story?: string }, speedMs: number): number => (f.story ? speedMs * STORY_TIME : speedMs);
 
 export interface AnswerResult {
   fact: Fact;

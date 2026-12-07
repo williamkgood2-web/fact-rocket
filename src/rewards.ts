@@ -3,7 +3,7 @@
  * Pure logic on plain data (no DOM, no saved-data shapes), so it is easy to test.
  * Gems reward effort and, most of all, learning: new facts mastered and levels passed pay the most.
  */
-import { factStatus, knowsFast, type FactStat } from './engine';
+import { factStatus, knowsFast, speedFor, type FactStat } from './engine';
 import type { Fact } from './skills';
 
 // ---------- combos ----------
@@ -272,7 +272,7 @@ export function levelPower(facts: Fact[], stats: Record<string, FactStat>, speed
   for (const f of facts) {
     if (seen.has(f.key)) continue;
     seen.add(f.key);
-    if (knowsFast(factStatus(stats[f.key], speedMs))) have++;
+    if (knowsFast(factStatus(stats[f.key], speedFor(f, speedMs)))) have++;
   }
   const need = Math.ceil(Math.min(seen.size, POWER_FACTS) * POWER_SHARE);
   return { have: Math.min(have, need), need };
