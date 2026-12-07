@@ -3,6 +3,10 @@ import { h } from '../dom';
 import { TRACKS } from '../skills';
 import { AVATARS, newProfile } from '../store';
 import { artFor, DEFAULT_THEME, setTheme, words } from '../theme';
+import { hunterFig } from '../art';
+import { DEFAULT_HUNTER } from '../hero';
+import { DEFAULT_ROCKET } from '../rocket';
+import { STARTERS, startAs } from '../shop';
 
 /** First-run setup (for a grown-up), also used to add another player. */
 export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) => {
@@ -52,6 +56,28 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
     start,
     h('small', { class: 'muted' }, 'Earlier levels stay open for review. You can change this later.'),
   );
+  // Three hunters to start as. Everything about her can be changed later in the shop.
+  let starter = STARTERS[0];
+  const starterButtons: HTMLElement[] = STARTERS.map((st) =>
+    h(
+      'button',
+      {
+        class: `starter ${st === starter ? 'on' : ''}`,
+        type: 'button',
+        'aria-pressed': String(st === starter),
+        onclick: () => {
+          starter = st;
+          starterButtons.forEach((b, i) => {
+            b.classList.toggle('on', STARTERS[i] === st);
+            b.setAttribute('aria-pressed', String(STARTERS[i] === st));
+          });
+        },
+      },
+      hunterFig('cool', { hunter: { ...DEFAULT_HUNTER, ...st.look }, rocket: DEFAULT_ROCKET, pet: 'none', buddy: '' }),
+      h('b', null, st.name),
+    ),
+  );
+
   const choice = (find: boolean, title: string, sub: string) =>
     h(
       'button',
@@ -85,6 +111,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       return;
     }
     const p = newProfile(n, avatar, findLevel ? 0 : Number(start.value));
+    startAs(p, starter);
     app.data.profiles.push(p);
     app.data.activeId = p.id;
     app.save();
@@ -107,6 +134,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
         { class: 'card form' },
         h('label', { class: 'field' }, h('span', null, 'Name'), name),
         error,
+        h('div', { class: 'field' }, h('span', null, 'Pick a hunter'), h('div', { class: 'starters' }, starterButtons), h('small', { class: 'muted' }, 'Hair, outfits and gear can all be changed later.')),
         h('div', { class: 'field' }, h('span', null, 'Pick a buddy'), h('div', { class: 'avatar-grid' }, avatarButtons)),
         h('div', { class: 'field' }, h('span', null, 'Starting level'), h('div', { class: 'choices' }, choices)),
         pickField,

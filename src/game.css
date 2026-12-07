@@ -2811,3 +2811,118 @@ button.sticker {
     opacity: 0;
   }
 }
+
+/* ---------- art: starter hunters, a hero who is alive, stage lights ---------- */
+
+.starters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starter {
+  border: 3px solid transparent;
+  border-radius: 18px;
+  padding: 8px 4px 6px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 16px;
+}
+
+.starter.on {
+  border-color: var(--primary);
+  box-shadow: 0 0 18px rgb(255 92 180 / 0.45);
+}
+
+.starter .hero-fig {
+  height: 104px;
+  margin: 0;
+}
+
+/* Where she is the star of the screen, she blinks, her hair moves and her blade glows. */
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl :is(.hg-eyes-cool, .hg-hair-back) {
+  transform-box: fill-box;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl .hg-eyes-cool {
+  transform-origin: 50% 60%;
+  animation: blink 4.6s infinite;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl .hg-hair-back {
+  transform-origin: 50% 8%;
+  animation: hair-sway 3.6s ease-in-out infinite;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon) .hero-girl .hg-blade {
+  animation: blade-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes hair-sway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg) skewX(-1deg);
+  }
+  50% {
+    transform: rotate(1.6deg) skewX(1deg);
+  }
+}
+
+@keyframes blade-glow {
+  50% {
+    filter: drop-shadow(0 0 5px #fff) brightness(1.25);
+  }
+}
+
+/* Stage lights sweep behind every battle. */
+.stage,
+.strike-scene {
+  isolation: isolate;
+}
+
+.stage::before,
+.strike-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    conic-gradient(from 168deg at 22% -10%, transparent 0deg, rgb(255 92 180 / 0.34) 7deg, transparent 15deg),
+    conic-gradient(from 176deg at 78% -10%, transparent 0deg, rgb(79 227 255 / 0.3) 7deg, transparent 15deg),
+    conic-gradient(from 172deg at 50% -10%, transparent 0deg, rgb(255 210 63 / 0.2) 6deg, transparent 13deg);
+  animation: lights 5s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+
+@keyframes lights {
+  from {
+    transform: rotate(-7deg) scaleX(1.15);
+  }
+  to {
+    transform: rotate(7deg) scaleX(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-girl :is(.hg-eyes-cool, .hg-hair-back, .hg-blade),
+  .stage::before,
+  .strike-scene::before {
+    animation: none !important;
+  }
+}
