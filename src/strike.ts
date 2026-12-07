@@ -1,7 +1,8 @@
 /**
  * The final strike: the reveal at the end of a timed test. During the test nothing says right or
- * wrong (like paper). Here every answer is let go at once: each right one is a hit on the boss,
- * each wrong one fizzles. The boss falls when she has enough hits to pass. Tap to skip.
+ * wrong (like paper). Here the test is replayed as a fight: each right answer is a hit on the boss,
+ * and for each wrong one the boss hits back. With enough hits to pass she ends it with a finishing
+ * move, and if that opened a new level she walks on to it and meets its boss. Tap to skip.
  */
 import { setPose } from './art';
 import { creature, type Species } from './creatures';
@@ -12,11 +13,33 @@ import { sfx } from './sound';
 import { heroFig, theme, words } from './theme';
 
 const START_MS = 900;
+/** The finishing move: wind-up, then the blow lands. */
+const FINISH_MS = 950;
+/** How long the verdict stays up. */
 const END_MS = 1500;
+/** The walk to the next level. */
+const LEVEL_UP_MS = 3400;
+
+/** Her finishing move is named for what she carries. */
+const MOVES: Record<string, string> = {
+  glaive: 'Moon sweep!',
+  sword: 'Star slash!',
+  wand: 'Sparkle burst!',
+  stick: 'Light storm!',
+  moon: 'Crescent strike!',
+  mic: 'Power note!',
+};
+
+export interface NextLevel {
+  /** Its number, counting from 1. */
+  number: number;
+  name: string;
+  boss: Species;
+}
 
 export function finalStrike(
   root: HTMLElement,
-  o: { answers: boolean[]; outcome: TestOutcome; boss: Species; onDone(): void },
+  o: { answers: boolean[]; outcome: TestOutcome; boss: Species; weapon?: string; next?: NextLevel | null; onDone(): void },
 ): () => void {
   const w = words();
   const need = o.outcome.needed;
@@ -107,35 +130,98 @@ export function finalStrike(
           setHp();
           pulse(foe, 'struck');
           sparks(fx, to.x + (Math.random() - 0.5) * to.size * 0.5, to.y + (Math.random() - 0.5) * to.size * 0.5, { n: 5, reach: to.size * 0.35 });
-        } else sfx.fizzle();
+        } else {
+          // A miss: her bolt fizzles and the boss hits back.
+          sfx.fizzle();
+          const back = h('span', { class: 'bolt back' });
+          back.style.left = `${to.x - to.size * 0.3}px`;
+          back.style.top = `${to.y}px`;
+          back.style.setProperty('--dx', `${Math.round(from.x - to.x + to.size * 0.3)}px`);
+          back.style.setProperty('--dy', `${Math.round(from.y - to.y)}px`);
+          fx.append(back);
+          window.setTimeout(() => back.remove(), 400);
+          window.setTimeout(() => !over && pulse(hero, 'ouch', 320), 240);
+        }
       }, START_MS + i * stepMs),
     );
   });
 
   const endAt = START_MS + o.answers.length * stepMs + 450;
-  timers.push(
-    window.setTimeout(() => {
-      // The title keeps its place (only fades), so nothing jumps when the verdict comes.
+  const won = o.outcome.passed;
+  const at = (ms: number, fn: () => void) => timers.push(window.setTimeout(fn, ms));
+
+  if (won) {
+    // The finishing move: she dashes in, one big blow, and the boss is gone.
+    at(endAt, () => {
+      title.textContent = MOVES[o.weapon ?? ''] ?? 'Finishing move!';
+      pulse(title, 'big');
+      sfx.wave();
+      scene.classList.add('finisher');
+      pulse(arena.querySelector<HTMLElement>('.arena-hero')!, 'dash', FINISH_MS);
+    });
+    at(endAt + FINISH_MS * 0.55, () => {
+      const c = center(foe);
+      const slash = h('span', { class: 'slash' });
+      slash.style.left = `${c.x}px`;
+      slash.style.top = `${c.y}px`;
+      slash.style.width = `${c.size * 1.7}px`;
+      fx.append(slash);
+      pulse(scene, 'flash', 450);
+    });
+    at(endAt + FINISH_MS, () => {
+      sfx.boom();
+      setPose(hero, 'cheer');
+      const c = center(foe);
+      foe.classList.remove('spawn', 'struck');
+      foe.classList.add('zapped');
+      sparks(fx, c.x, c.y, { n: 26, reach: c.size * 1.3 });
+      pulse(arena, 'quake', 500);
       title.classList.add('gone');
-      if (o.outcome.passed) {
-        sfx.boom();
-        setPose(hero, 'cheer');
-        const at = center(foe);
-        foe.classList.remove('spawn', 'struck');
-        foe.classList.add('zapped');
-        sparks(fx, at.x, at.y, { n: 18, reach: at.size });
-        pulse(arena, 'quake', 500);
-        verdict.textContent = w.won(o.boss.name);
+      verdict.textContent = w.won(o.boss.name);
+      verdict.className = 'strike-verdict won';
+    });
+    const next = o.next;
+    if (next) {
+      // A new level: the path opens, she walks on, and its boss shows itself.
+      at(endAt + FINISH_MS + END_MS, () => {
+        sfx.fanfare();
+        scene.classList.remove('finisher');
+        scene.classList.add('leveled');
+        title.textContent = 'Level up!';
+        title.classList.remove('gone');
+        pulse(title, 'big');
+        verdict.textContent = `Level ${next.number}: ${next.name}`;
         verdict.className = 'strike-verdict won';
-      } else {
-        sfx.oops();
-        pulse(foe, 'taunt');
-        verdict.textContent = w.lost(o.boss.name, Math.max(1, need - hits));
-        verdict.className = 'strike-verdict';
-      }
-    }, endAt),
-  );
-  timers.push(window.setTimeout(finish, endAt + END_MS));
+        const walker = heroFig('cheer', { side: true });
+        const nextBoss = creature(next.boss);
+        arena.replaceChildren(
+          h(
+            'div',
+            { class: 'level-path' },
+            h('span', { class: 'path-stop done' }, String(next.number - 1)),
+            h('span', { class: 'path-line' }, h('i', null)),
+            h('span', { class: 'path-stop new' }, String(next.number)),
+            h('div', { class: 'path-walker' }, walker),
+            h('div', { class: 'path-boss' }, nextBoss, h('small', null, `Next: ${next.boss.name}`)),
+          ),
+        );
+      });
+      at(endAt + FINISH_MS + END_MS + LEVEL_UP_MS, finish);
+    } else at(endAt + FINISH_MS + END_MS, finish);
+  } else {
+    // Not enough hits: the boss gets away, and she sees how close it was.
+    at(endAt, () => {
+      title.classList.add('gone');
+      sfx.oops();
+      foe.classList.remove('spawn', 'struck');
+      foe.classList.add('escape');
+      const left = Math.max(1, need - hits);
+      verdict.textContent = `${w.lost(o.boss.name, left)}`;
+      verdict.className = 'strike-verdict';
+      hpText.textContent = `${left} more ${left === 1 ? 'hit' : 'hits'}`;
+    });
+    at(endAt + END_MS + 300, finish);
+  }
 
   return () => {
     over = true;
