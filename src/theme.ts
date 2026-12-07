@@ -85,6 +85,13 @@ export interface Words {
   hello(name: string): string[];
   fixLine(name: string): string;
   fullLine(name: string): string;
+  /** The battle is still locked: what to do about it. */
+  lockedLine(boss: string): string;
+  /** She has just charged the shield: the battle opens. */
+  openedTitle(boss: string): string;
+  openedLine: string;
+  /** Under the Rush button. */
+  rushPitch: string;
 }
 
 const ROCKET: Words = {
@@ -123,7 +130,7 @@ const ROCKET: Words = {
   rushLabel: 'Blob rush',
   powerIcon: '⛽',
   powerLabel: 'Rocket fuel',
-  powerHint: 'Answer fast in practice to fill the tank.',
+  powerHint: 'Answer fast in any game to fill the tank.',
   powerFull: 'Tank is full! Ready for the timed test!',
   questsTitle: "Today's missions",
   fast: 'Turbo!',
@@ -135,6 +142,10 @@ const ROCKET: Words = {
   hello: (name) => [`Hi ${name}! Ready for blast-off?`, `Let's pop some blobs, ${name}!`, 'Practice makes rockets fly!', `Three, two, one… go, ${name}!`],
   fixLine: (name) => `A few facts need a tune-up, ${name}. Let's fix them!`,
   fullLine: (name) => `The tank is full, ${name}! Time for the timed test!`,
+  lockedLine: (boss) => `Fill the tank to take on ${boss}.`,
+  openedTitle: (boss) => `${boss} is here!`,
+  openedLine: 'Your tank is full. The timed test is open: beat it to reach the next level!',
+  rushPitch: 'Pop them before they reach you!',
 };
 
 const HUNTER: Words = {
@@ -173,7 +184,7 @@ const HUNTER: Words = {
   rushLabel: 'Demon rush',
   powerIcon: '🛡️',
   powerLabel: 'Shield power',
-  powerHint: 'Answer fast in practice to charge the shield.',
+  powerHint: 'Answer fast in any game to charge the shield.',
   powerFull: 'Shield at full power! Ready for the battle!',
   questsTitle: "Today's quests",
   fast: 'Lightning!',
@@ -185,6 +196,10 @@ const HUNTER: Words = {
   hello: (name) => [`Hi ${name}! Let's zap some demons!`, `Ready to hunt, ${name}?`, 'Practice makes golden!', `Show those demons, ${name}!`],
   fixLine: (name) => `A few cracks in the shield, ${name}. Let's fix them!`,
   fullLine: (name) => `Shield at full power, ${name}! Battle time!`,
+  lockedLine: (boss) => `Charge the shield to wake ${boss}.`,
+  openedTitle: (boss) => `${boss} woke up!`,
+  openedLine: 'Your shield is charged. The demon battle is open: win it to reach the next level!',
+  rushPitch: 'Zap them before they reach you!',
 };
 
 const WORDS: Record<ThemeId, Words> = { rocket: ROCKET, hunter: HUNTER };

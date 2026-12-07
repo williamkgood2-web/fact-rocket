@@ -15,6 +15,8 @@ const HEARTS = 3;
 const WAVE = 10;
 /** Each zap makes the next foe this much quicker. */
 const SPEED_UP = 0.96;
+/** The first wave is a warm-up: its first foe takes this many times longer, easing to the usual pace by wave two. */
+const WARM_UP = 1.6;
 /** A wrong answer lets the foe jump this much closer. */
 const LUNGE = 0.25;
 
@@ -118,7 +120,8 @@ export const rushScreen: ScreenFn<{ levelId: string }> = (root, app, s) => {
     const boss = (zaps + 1) % WAVE === 0;
     const f = fact();
     // Word problems take reading; the boss gets a little longer too.
-    limit = Math.max(floorMs, startMs * SPEED_UP ** zaps) * (f.story ? 2.5 : 1) * (boss ? 1.4 : 1);
+    const warm = zaps < WAVE ? WARM_UP - (WARM_UP - 1) * (zaps / WAVE) : 1;
+    limit = Math.max(floorMs, startMs * SPEED_UP ** zaps) * warm * (f.story ? 2.5 : 1) * (boss ? 1.4 : 1);
     prob.setFact(f);
     entry.clear();
     stage.spawn({ boss, raid: waves });

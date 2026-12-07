@@ -6,7 +6,7 @@ import { countUp, flyGems } from '../fx';
 import { allQuestsDone, chestCoins, type Quest } from '../rewards';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
-import { activeLevel, activePower, ensureDaily, giftWaiting, openFacts, openGift, trackOf } from '../store';
+import { activeLevel, activePower, battleOpen, ensureDaily, giftWaiting, openBattle, openFacts, openGift, trackOf } from '../store';
 import { foesFor, heroFig, questIcon, questText, theme, words } from '../theme';
 import { gemsView, newStickersView, tabBar } from '../widgets';
 
@@ -29,6 +29,11 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
   const full = power.need > 0 && power.have >= power.need;
   const passed = (p.stars[level.id] ?? 0) >= 2;
   const cast = foesFor(level, index);
+  // The battle is earned: it opens when the shield is charged, and then stays open.
+  const open = battleOpen(p, level);
+  const noted = !!p.battles[level.id];
+  const justOpened = openBattle(p, level);
+  if (!noted && p.battles[level.id]) app.save();
   const sprintBest = p.sprintBest[level.id] ?? null;
   const rushBest = p.rushBest[level.id] ?? null;
 
@@ -38,7 +43,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
     ? `All done for today, ${p.name}! Open your gift!`
     : weak.length
       ? w.fixLine(p.name)
-      : full && !passed
+      : open && !passed
         ? w.fullLine(p.name)
         : streak >= 2
           ? `${streak} days in a row, ${p.name}! You're on fire!`
@@ -168,7 +173,7 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
       h('div', { class: 'hello' }, bubble),
       h(
         'section',
-        { class: `card level-card ${full && !passed ? 'charged' : ''}` },
+        { class: `card level-card ${open && !passed ? 'charged' : ''}` },
         h('button', { class: 'buddy', type: 'button', 'aria-label': `My ${w.hero}`, onclick: () => app.go({ name: 'shop' }) }, heroFig('cool')),
         h('div', { class: 'peeker', 'aria-hidden': 'true' }, creature(cast.boss)),
         h('p', { class: 'eyebrow' }, `Level ${index + 1} of ${total} · ${level.group}`),
@@ -189,23 +194,52 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
             { class: 'meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(power.need), 'aria-valuenow': String(power.have), 'aria-label': w.powerLabel },
             h('div', { class: 'meter-fill', style: `width: ${power.need ? (power.have / power.need) * 100 : 0}%` }),
           ),
-          h('p', { class: 'power-hint' }, full ? w.powerFull : w.powerHint),
+          h('p', { class: 'power-hint' }, full ? w.powerFull : open ? `${w.testLabel} is open. ${w.powerHint}` : w.powerHint),
         ),
       ),
       h(
         'div',
         { class: 'home-actions' },
+        open
+          ? h(
+              'button',
+              { class: 'btn btn-primary btn-big battle-btn', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) },
+              h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.testIcon),
+              h('span', { class: 'btn-text' }, w.testLabel, h('small', null, passed ? 'Play it again for 3 stars' : `Beat ${cast.boss.name} to level up`)),
+            )
+          : h(
+              'div',
+              { class: 'battle-locked', role: 'note' },
+              h('div', { class: 'locked-boss', 'aria-hidden': 'true' }, creature(cast.boss), h('span', { class: 'zzz' }, '💤')),
+              h(
+                'div',
+                { class: 'locked-text' },
+                h('b', null, `🔒 ${w.testLabel}`),
+                h('span', null, w.lockedLine(cast.boss.name)),
+                h(
+                  'div',
+                  { class: 'meter slim', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(power.need), 'aria-valuenow': String(power.have), 'aria-label': w.powerLabel },
+                  h('div', { class: 'meter-fill', style: `width: ${power.need ? (power.have / power.need) * 100 : 0}%` }),
+                ),
+              ),
+            ),
         h(
-          'button',
-          { class: 'btn btn-primary btn-big', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) },
-          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.testIcon),
-          w.testLabel,
-        ),
-        h(
-          'button',
-          { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id }) },
-          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.practiceIcon),
-          'Practice',
+          'div',
+          { class: 'play-grid' },
+          h(
+            'button',
+            { class: 'play-card practice', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id }) },
+            h('span', { class: 'play-art', 'aria-hidden': 'true' }, h('span', { class: 'play-emoji' }, w.practiceIcon)),
+            h('b', null, 'Practice'),
+            h('small', null, '10 problems, with hints'),
+          ),
+          h(
+            'button',
+            { class: 'play-card rush', type: 'button', onclick: () => app.go({ name: 'rush', levelId: level.id }) },
+            h('span', { class: 'play-art march', 'aria-hidden': 'true' }, cast.foes.slice(0, 3).map((f) => creature(f))),
+            h('b', null, w.rushLabel),
+            h('small', null, rushBest != null ? `Beat ${rushBest}!` : w.rushPitch),
+          ),
         ),
         weak.length
           ? h(
@@ -216,20 +250,10 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
             )
           : null,
         h(
-          'div',
-          { class: 'home-grid' },
-          h(
-            'button',
-            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.sprintIcon),
-            h('span', { class: 'btn-text' }, 'Beat my score', h('small', null, sprintBest != null ? `Best: ${sprintBest}` : '60 seconds')),
-          ),
-          h(
-            'button',
-            { class: 'btn', type: 'button', onclick: () => app.go({ name: 'rush', levelId: level.id }) },
-            h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.rushIcon),
-            h('span', { class: 'btn-text' }, w.rushLabel, h('small', null, rushBest != null ? `Best: ${rushBest}` : '3 hearts')),
-          ),
+          'button',
+          { class: 'btn sprint-btn', type: 'button', onclick: () => app.go({ name: 'sprint', levelId: level.id }) },
+          h('span', { class: 'btn-icon', 'aria-hidden': 'true' }, w.sprintIcon),
+          h('span', { class: 'btn-text' }, 'Beat my score', h('small', null, sprintBest != null ? `Best: ${sprintBest} in 60 seconds` : 'How many in 60 seconds?')),
         ),
       ),
       h(
@@ -272,6 +296,21 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
         p.welcome = undefined;
         app.save();
       },
+    );
+  }
+
+  // She has just charged the shield: the boss wakes up and the battle opens.
+  if (justOpened && !p.welcome) {
+    sfx.fanfare();
+    confetti(root);
+    popup(
+      root,
+      [
+        h('div', { class: 'popup-art boss-wakes', 'aria-hidden': 'true' }, creature(cast.boss)),
+        h('h2', null, w.openedTitle(cast.boss.name)),
+        h('p', { class: 'dialog-text' }, w.openedLine),
+      ],
+      "Let's go!",
     );
   }
 
