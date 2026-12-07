@@ -2742,7 +2742,7 @@ button.sticker {
 .path-walker .hero-fig {
   height: 100%;
   margin: 0;
-  animation: hop 0.36s ease-in-out 5;
+  animation: walker-hop 0.36s ease-in-out 5;
   animation-delay: 0.2s;
 }
 
@@ -2752,7 +2752,7 @@ button.sticker {
   }
 }
 
-@keyframes hop {
+@keyframes walker-hop {
   50% {
     transform: translateY(-10px);
   }
@@ -3212,5 +3212,86 @@ button.sticker {
 
   .fin {
     animation-duration: 0.01s;
+  }
+}
+
+/* On a finish card: the battle is still locked, and how far the shield has got. */
+.results-gate {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+  border: 2px dashed rgb(180 124 255 / 0.4);
+  border-radius: 16px;
+  font-size: 14px;
+  text-align: center;
+  opacity: 0.92;
+}
+
+.results-gate b {
+  font-size: 15px;
+}
+
+/* A narrow phone: the top row tightens up so her name still fits. */
+@media (max-width: 350px) {
+  .home-top {
+    gap: 6px;
+  }
+  .home-top .who {
+    gap: 5px;
+    font-size: 17px;
+  }
+  .home-top .who-avatar {
+    font-size: 28px;
+  }
+  .home-top :is(.gem-pill, .streak) {
+    padding: 9px 9px;
+    font-size: 14px;
+  }
+}
+
+/* A short phone: the line under the problem is smaller, so two lines of it still fit. */
+@media (max-height: 600px) and (orientation: portrait) {
+  .problem-main {
+    gap: 4px;
+    padding-bottom: 6px;
+  }
+  .problem-main .msg {
+    font-size: 16px;
+    line-height: 1.2;
+  }
+}
+
+/* A finish card can be taller than the screen (rewards, new photocards). Its main button stays in
+   view at the bottom while the rest scrolls, so there is always something to tap. */
+.play-body > .results > .stack:last-child,
+.screen > .results + .stack {
+  display: contents;
+}
+
+.play-body > .results > .stack:last-child > * {
+  width: min(100%, 300px);
+}
+
+.play-body > .results > .stack:last-child > button:first-child,
+.screen > .results + .stack > button:first-child {
+  position: sticky;
+  bottom: 6px;
+  z-index: 2;
+}
+
+.screen > .results + .stack > button:first-child {
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* A phone on its side: the level-up path is short, so she stops beside the new stop, not under its boss. */
+@media (max-height: 480px) {
+  .path-walker {
+    animation-name: walk-short;
+  }
+}
+
+@keyframes walk-short {
+  to {
+    left: calc(92% - 58px - 66px);
   }
 }

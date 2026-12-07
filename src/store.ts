@@ -1,5 +1,5 @@
 /** Saved data: players, settings and progress, kept in this browser's localStorage. */
-import { bumpStreak, currentStreak, factStatus, knowsFast, recordAnswer, weakFacts, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
+import { bumpStreak, currentStreak, factStatus, knowsFast, recordAnswer, speedFor, weakFacts, type AnswerResult, type FactStat, type Streak, type TestOutcome } from './engine';
 import {
   advanceQuests,
   allQuestsDone,
@@ -272,7 +272,7 @@ function recordFacts(p: Profile, results: AnswerResult[]): number {
   let mastered = 0;
   for (const r of results) {
     const stat = recordAnswer(p.facts[r.fact.key], r.correct, r.correct ? r.ms : null);
-    if (!stat.m && knowsFast(factStatus(stat, speedMs))) {
+    if (!stat.m && knowsFast(factStatus(stat, speedFor(r.fact, speedMs)))) {
       stat.m = 1;
       mastered++;
     }
@@ -403,7 +403,9 @@ export function applyRush(
   seconds: number,
   today: string,
 ): { score: number; prevBest: number | null; newBest: boolean; mastered: number } {
-  const mastered = recordFacts(p, results);
+  // A foe that got to her before she answered is not a wrong answer. Every rush ends with three
+  // of those, and they must not count against facts she knows (or drain the shield).
+  const mastered = recordFacts(p, results.filter((r) => r.given !== null));
   const prevBest = p.rushBest[level.id] ?? null;
   const newBest = score > 0 && (prevBest == null || score > prevBest);
   if (newBest) p.rushBest[level.id] = score;
@@ -470,11 +472,14 @@ export function battleOpen(p: Profile, level: Level): boolean {
 
 /** Remembers that a level's battle is open. True the first time, when she has just earned it by charging the shield. */
 export function openBattle(p: Profile, level: Level, now = new Date()): boolean {
-  if (p.battles[level.id] || !battleOpen(p, level)) return false;
+  if (p.battles[level.id]) return false;
+  const tested = (p.stars[level.id] ?? 0) > 0 || p.history.some((r) => r.mode === 'test' && r.levelId === level.id);
   const power = levelPower(level.facts, p.facts, speedMs(p));
-  const earned = power.have >= power.need && !(p.stars[level.id] ?? 0) && !p.history.some((r) => r.mode === 'test' && r.levelId === level.id);
+  const charged = power.have >= power.need;
+  // Open only because a grown-up said "always open": nothing to remember, so it locks again if they change their mind.
+  if (!tested && !charged) return false;
   p.battles[level.id] = now.toISOString();
-  return earned;
+  return charged && !tested && !p.settings.battleAlways;
 }
 
 /** Today's quests, made fresh the first time she plays each day. */

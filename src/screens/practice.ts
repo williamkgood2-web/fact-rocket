@@ -1,12 +1,12 @@
 import type { ScreenFn } from '../app';
 import { confetti, h } from '../dom';
 import { buildTest, dayKey, pickPractice, shuffle, weakFacts, type AnswerResult } from '../engine';
-import { activity, comboTracker } from '../rewards';
+import { activity, comboTracker, levelPower } from '../rewards';
 import { factSolved } from '../skills';
 import { sfx } from '../sound';
 import { battleStage } from '../stage';
 import { awardStickers } from '../stickers';
-import { applyPractice, grant, levelById, openFacts } from '../store';
+import { applyPractice, battleOpen, grant, levelById, openFacts } from '../store';
 import { answerEntry, autoSpeak, hintVisual, newStickersView, numPad, problemView, rewardsView, speakButton, starsReveal } from '../widgets';
 import { artFor, foesFor, words } from '../theme';
 
@@ -151,6 +151,21 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
     }
   }
 
+  function lockedNote(): HTMLElement {
+    const power = levelPower(level.facts, p.facts, slowMs);
+    return h(
+      'div',
+      { class: 'results-gate', role: 'note' },
+      h('b', null, `🔒 ${w.testLabel} · ${w.powerLabel} ${power.have} / ${power.need}`),
+      h(
+        'div',
+        { class: 'meter slim', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(power.need), 'aria-valuenow': String(power.have), 'aria-label': w.powerLabel },
+        h('div', { class: 'meter-fill', style: `width: ${power.need ? (power.have / power.need) * 100 : 0}%` }),
+      ),
+      h('span', null, w.lockedLine(foesFor(level, index).boss.name)),
+    );
+  }
+
   function finish() {
     const today = dayKey();
     const mode = s.review ? 'review' : 'practice';
@@ -183,7 +198,10 @@ export const practiceScreen: ScreenFn<{ levelId: string; review?: boolean }> = (
           !s.review || moreToFix
             ? h('button', { class: 'btn btn-accent btn-big', type: 'button', onclick: () => app.go({ name: 'practice', levelId: level.id, review: s.review }) }, s.review ? 'Review again' : 'Practice again')
             : h('p', { class: 'badge good' }, '✨ Nothing left to fix right now!'),
-          h('button', { class: 'btn btn-primary', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) }, w.takeTest),
+          // The battle is only offered once she has earned it; until then, how far the shield has got.
+          battleOpen(p, level)
+            ? h('button', { class: 'btn btn-primary', type: 'button', onclick: () => app.go({ name: 'test', levelId: level.id }) }, w.takeTest)
+            : lockedNote(),
           h('button', { class: 'btn', type: 'button', onclick: () => app.go({ name: 'home' }) }, '🏠 Home'),
         ),
       ),

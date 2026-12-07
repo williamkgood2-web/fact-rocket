@@ -304,6 +304,49 @@ describe('earning in the app', () => {
     expect(parseData(JSON.stringify({ version: 3, profiles: [p], activeId: p.id })).profiles[0].settings.battleAlways).toBe(true);
   });
 
+  it('"always open" can be switched off again: only what she earned stays open', () => {
+    const p = newProfile('Ava', '🦊');
+    p.settings.battleAlways = true;
+    // Home looks at the level while the box is ticked: nothing is remembered.
+    expect(openBattle(p, levels[0])).toBe(false);
+    expect(p.battles).toEqual({});
+    p.settings.battleAlways = false;
+    expect(battleOpen(p, levels[0])).toBe(false);
+    // With the box ticked she charges the shield anyway: that is remembered, without the fanfare.
+    p.settings.battleAlways = true;
+    applyPractice(p, levels[0], right(), today);
+    expect(openBattle(p, levels[0])).toBe(false);
+    p.settings.battleAlways = false;
+    p.facts = {};
+    expect(battleOpen(p, levels[0])).toBe(true);
+  });
+
+  it('a demon that reaches her in rush is not a wrong answer', () => {
+    const p = newProfile('Ava', '🦊');
+    const level = levels[0];
+    applyPractice(p, level, right(), today);
+    const full = activePower(p);
+    expect(full.have).toBe(full.need);
+    // A rush always ends with three demons reaching her; a fact she typed wrong still counts.
+    const reached: AnswerResult[] = level.facts.slice(0, 3).map((fact) => ({ fact, given: null, correct: false, ms: 4000 }));
+    applyRush(p, level, [...right(level).slice(3, 8), ...reached], 5, 30, today);
+    expect(Object.values(p.facts).filter((f) => f.recent.includes(false))).toHaveLength(0);
+    applyRush(p, level, [{ fact: level.facts[0], given: 99, correct: false, ms: 900 }], 0, 5, today);
+    expect(p.facts[level.facts[0].key].recent.at(-1)).toBe(false);
+  });
+
+  it('word problems get reading time before they count as slow', () => {
+    const words = TRACKS.find((t) => t.id === 'words')!.levels[0];
+    const p = newProfile('Ava', '🦊');
+    const speed = p.settings.slowSeconds * 1000;
+    // Nine seconds a story: slow for a bare fact, quick for a story read first.
+    const stats = Object.fromEntries(words.facts.map((f) => [f.key, recordAnswer(undefined, true, 9000)]));
+    const power = levelPower(words.facts, stats, speed);
+    expect(power.have).toBe(power.need);
+    const bare = levelPower(levels[0].facts, Object.fromEntries(levels[0].facts.map((f) => [f.key, recordAnswer(undefined, true, 9000)])), speed);
+    expect(bare.have).toBe(0);
+  });
+
   it('rush keeps a best score per level', () => {
     const p = newProfile('Ava', '🦊');
     const some = right().slice(0, 12);
