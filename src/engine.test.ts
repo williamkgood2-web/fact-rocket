@@ -483,8 +483,8 @@ describe('looks', () => {
     expect(d.profiles[0].settings.theme).toBe('hunter');
   });
 
-  it('keeps a chosen look and repairs an unknown one', () => {
-    expect(newProfile('Sam', '🐶', 0, 'rocket').settings.theme).toBe('rocket');
+  it('moves everyone to the Demon Hunter look, whatever they had', () => {
+    expect(newProfile('Sam', '🐶', 0, 'rocket').settings.theme).toBe('hunter');
     const p = newProfile('Ava', '🦄');
     const d = parseData(JSON.stringify({ version: 1, profiles: [{ ...p, settings: { ...p.settings, theme: 'space-pirate' } }], activeId: p.id }));
     expect(d.profiles[0].settings.theme).toBe('hunter');

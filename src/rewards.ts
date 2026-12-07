@@ -198,11 +198,14 @@ const quest = (kind: QuestKind, goal: number): Quest => ({ kind, goal, progress:
  * and one about playing well. What makes sense today depends on her progress:
  * fixing only when there is something to fix, mastering only when there are facts left to master.
  */
-export function newDaily(day: string, seed: string, can: { fix: boolean; master: boolean }): Daily {
+export function newDaily(day: string, seed: string, can: { fix: boolean; master: boolean; battle?: boolean }): Daily {
   const rand = seededRandom(`${day}:${seed}`);
   const pick = <T,>(list: T[]): T => list[Math.floor(rand() * list.length)];
   const volume = quest('zap', pick([20, 30, 40]));
-  const mode = pick<Quest>([quest('practice', 2), quest('battle', 1), quest('sprint', 1), quest('rush', 1)]);
+  // The arcade game comes up most; a battle only when it is open to her.
+  const modes = [quest('practice', 2), quest('sprint', 1), quest('rush', 1), quest('rush', 1)];
+  if (can.battle !== false) modes.push(quest('battle', 1));
+  const mode = pick<Quest>(modes);
   const skills: Quest[] = [quest('combo', pick([5, 8])), quest('fast', pick([5, 8])), quest('perfect', 1)];
   if (can.master) skills.push(quest('master', 3));
   // Fixing weak facts is the most useful thing she can do, so it comes up about half the time.
@@ -257,10 +260,12 @@ export const chestCoins = (streakDays: number): number => 20 + 5 * Math.max(1, M
 
 // ---------- shield power ----------
 
-/** Big levels have hundreds of facts: showing fast recall on this many fills the shield. */
+/** Big levels have hundreds of facts: the shield only looks at this many. */
 export const POWER_FACTS = 40;
+/** Knowing this share of them fast charges the shield and opens the level's battle. */
+export const POWER_SHARE = 0.7;
 
-/** How much of a level she knows fast: have of need facts. Full power means she is ready for the battle. */
+/** How much of a level she knows fast: have of need facts. Full power opens the level's battle. */
 export function levelPower(facts: Fact[], stats: Record<string, FactStat>, speedMs: number): { have: number; need: number } {
   const seen = new Set<string>();
   let have = 0;
@@ -269,7 +274,7 @@ export function levelPower(facts: Fact[], stats: Record<string, FactStat>, speed
     seen.add(f.key);
     if (knowsFast(factStatus(stats[f.key], speedMs))) have++;
   }
-  const need = Math.min(seen.size, POWER_FACTS);
+  const need = Math.ceil(Math.min(seen.size, POWER_FACTS) * POWER_SHARE);
   return { have: Math.min(have, need), need };
 }
 

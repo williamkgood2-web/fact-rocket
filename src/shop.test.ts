@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AURAS, DEFAULT_HUNTER, EYES, HAIR, HATS, OUTFITS, PETS, SKINS, STYLES, WEAPONS } from './hero';
 import { DECALS, DEFAULT_ROCKET, FINS, PAINTS, TRAILS } from './rocket';
-import { buy, findItem, itemId, ITEMS, itemsIn, looksOf, offer, owns, prizesWaiting, SLOTS, wear, worn, type Item, type Slot } from './shop';
+import { buy, findItem, itemId, ITEMS, itemsIn, looksOf, offer, owns, prizesWaiting, SLOTS, startAs, STARTERS, wear, worn, type Item, type Slot } from './shop';
 import { AVATARS, newProfile, parseData } from './store';
 
 const item = (slot: Slot, value: string): Item => {
@@ -219,5 +219,23 @@ describe('wearing', () => {
     expect(wear(p, item('buddy', '🐼'))).toBe(true);
     expect(p.avatar).toBe('🐼');
     expect(looksOf(p).buddy).toBe('🐼');
+  });
+});
+
+describe('starter hunters', () => {
+  it('there are three, all drawable, and the first is the classic look', () => {
+    expect(STARTERS).toHaveLength(3);
+    expect(STARTERS[0].look).toEqual({});
+    for (const st of STARTERS) for (const [slot, value] of Object.entries(st.look)) expect(findItem(slot as Slot, value), `${st.name} ${slot}`).toBeTruthy();
+  });
+
+  it('a new player starts dressed as the one she picked, owns it, and pays nothing', () => {
+    for (const st of STARTERS) {
+      const p = player(0);
+      startAs(p, st);
+      expect(looksOf(p).hunter).toEqual({ ...DEFAULT_HUNTER, ...st.look });
+      expect(p.coins).toBe(0);
+      for (const [slot, value] of Object.entries(st.look)) expect(offer(p, findItem(slot as Slot, value)!)).toEqual({ kind: 'owned' });
+    }
   });
 });

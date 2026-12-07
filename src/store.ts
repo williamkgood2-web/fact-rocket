@@ -15,7 +15,7 @@ import {
   type RewardLine,
 } from './rewards';
 import { DEFAULT_TRACK, TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
-import { DEFAULT_THEME, isTheme, type ThemeId } from './theme';
+import { DEFAULT_THEME, type ThemeId } from './theme';
 
 export interface Settings {
   questionCount: number;
@@ -28,6 +28,8 @@ export interface Settings {
   readAloud: boolean;
   /** The look: colors, words and pictures. */
   theme: ThemeId;
+  /** The timed test is open on every level, without charging the shield first. */
+  battleAlways: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   readAloud: false,
   theme: DEFAULT_THEME,
+  battleAlways: false,
 };
 
 export interface TestRecord {
@@ -89,6 +92,8 @@ export interface Profile {
   rushBest: Record<string, number>;
   /** Lifetime tallies for photocards and the book of foes: zaps, combo (longest), golden, gifts, bought, waves, and "z:<foe>" per kind of foe. */
   counts: Record<string, number>;
+  /** Levels whose battle (timed test) she has opened by charging the shield: level id → when. */
+  battles: Record<string, string>;
 }
 
 export interface AppData {
@@ -115,7 +120,8 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
   const tracks = (p.tracks ?? []).filter((id) => TRACKS.some((t) => t.id === id));
   if (!tracks.includes(trackId)) tracks.unshift(trackId);
   const settings = { ...DEFAULT_SETTINGS, ...(p.settings ?? {}) };
-  if (!isTheme(settings.theme)) settings.theme = DEFAULT_THEME;
+  // There is one look now: everyone is a demon hunter. (The rocket look's code is still there, unused.)
+  settings.theme = DEFAULT_THEME;
   return {
     id: p.id ?? uid(),
     name: p.name ?? 'Player',
@@ -141,6 +147,7 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
     daily: p.daily ?? null,
     rushBest: p.rushBest ?? {},
     counts: p.counts ?? {},
+    battles: p.battles ?? {},
   };
 }
 
@@ -450,6 +457,26 @@ export function activePower(p: Profile): { have: number; need: number } {
   return levelPower(activeLevel(p).level.facts, p.facts, speedMs(p));
 }
 
+/**
+ * Is this level's battle (the timed test) open to her? She earns it by charging the shield.
+ * Once open it stays open, win or lose, and so does any level she has already been tested on.
+ */
+export function battleOpen(p: Profile, level: Level): boolean {
+  if (p.settings.battleAlways || p.battles[level.id]) return true;
+  if ((p.stars[level.id] ?? 0) > 0 || p.history.some((r) => r.mode === 'test' && r.levelId === level.id)) return true;
+  const power = levelPower(level.facts, p.facts, speedMs(p));
+  return power.have >= power.need;
+}
+
+/** Remembers that a level's battle is open. True the first time, when she has just earned it by charging the shield. */
+export function openBattle(p: Profile, level: Level, now = new Date()): boolean {
+  if (p.battles[level.id] || !battleOpen(p, level)) return false;
+  const power = levelPower(level.facts, p.facts, speedMs(p));
+  const earned = power.have >= power.need && !(p.stars[level.id] ?? 0) && !p.history.some((r) => r.mode === 'test' && r.levelId === level.id);
+  p.battles[level.id] = now.toISOString();
+  return earned;
+}
+
 /** Today's quests, made fresh the first time she plays each day. */
 export function ensureDaily(p: Profile, today: string): Daily {
   if (!p.daily || p.daily.day !== today) {
@@ -457,6 +484,7 @@ export function ensureDaily(p: Profile, today: string): Daily {
     p.daily = newDaily(today, p.id, {
       fix: weakFacts(openFacts(p), p.facts, speedMs(p)).length > 0,
       master: power.need - power.have >= 3,
+      battle: battleOpen(p, activeLevel(p).level),
     });
   }
   return p.daily;
@@ -530,5 +558,6 @@ export function clearProgress(p: Profile): void {
     wearing: {},
     daily: null,
     counts: {},
+    battles: {},
   });
 }

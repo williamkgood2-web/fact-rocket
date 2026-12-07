@@ -19,6 +19,8 @@ import {
 import { TRACKS } from './skills';
 import {
   activePower,
+  battleOpen,
+  openBattle,
   applyPractice,
   applyRush,
   applyTestResult,
@@ -172,17 +174,17 @@ describe('shield power', () => {
   it('is how many of a level’s facts she knows fast', () => {
     const facts = levels[2].facts; // Doubles: 11 facts
     const stats = Object.fromEntries(facts.slice(0, 4).map((f) => [f.key, recordAnswer(undefined, true, 1500)]));
-    expect(levelPower(facts, stats, 4000)).toEqual({ have: 4, need: 11 });
+    expect(levelPower(facts, stats, 4000)).toEqual({ have: 4, need: 8 });
     stats[facts[4].key] = recordAnswer(undefined, true, 9000); // right but slow: not yet
     stats[facts[5].key] = recordAnswer(undefined, false, null); // missed: not yet
     expect(levelPower(facts, stats, 4000).have).toBe(4);
   });
 
-  it('big levels are full after 40 different facts', () => {
+  it('big levels are full after 28 different facts', () => {
     const big = TRACKS.find((t) => t.id === 'to-100')!.levels.find((l) => l.id === 'to100-03')!;
     expect(big.facts.length).toBeGreaterThan(200);
     const stats = Object.fromEntries(big.facts.slice(0, 60).map((f) => [f.key, recordAnswer(undefined, true, 1500)]));
-    expect(levelPower(big.facts, stats, 4000)).toEqual({ have: 40, need: 40 });
+    expect(levelPower(big.facts, stats, 4000)).toEqual({ have: 28, need: 28 });
   });
 });
 
@@ -264,9 +266,42 @@ describe('earning in the app', () => {
 
   it('shield power follows the level she is on', () => {
     const p = newProfile('Ava', '🦊');
-    expect(activePower(p)).toEqual({ have: 0, need: levels[0].facts.length });
-    applyPractice(p, levels[0], right().slice(0, 7), today);
-    expect(activePower(p).have).toBe(7);
+    const need = Math.ceil(levels[0].facts.length * 0.7);
+    expect(activePower(p)).toEqual({ have: 0, need });
+    applyPractice(p, levels[0], right().slice(0, 3), today);
+    expect(activePower(p).have).toBe(3);
+  });
+
+  it('the battle is locked until the shield is charged, and then stays open', () => {
+    const p = newProfile('Ava', '🦊');
+    const level = levels[0];
+    const need = activePower(p).need;
+    expect(battleOpen(p, level)).toBe(false);
+    expect(openBattle(p, level)).toBe(false);
+    expect(ensureDaily(p, today).quests.some((q) => q.kind === 'battle')).toBe(false);
+    applyPractice(p, level, right().slice(0, need - 1), today);
+    expect(battleOpen(p, level)).toBe(false);
+    applyPractice(p, level, right().slice(0, need), today);
+    expect(battleOpen(p, level)).toBe(true);
+    // She has just earned it: celebrated once.
+    expect(openBattle(p, level)).toBe(true);
+    expect(openBattle(p, level)).toBe(false);
+    // Losing her speed later does not lock it again.
+    p.facts = {};
+    expect(battleOpen(p, level)).toBe(true);
+    expect(battleOpen(p, levels[1])).toBe(false);
+  });
+
+  it('a level she was already tested on is open, and a grown-up can open them all', () => {
+    const p = newProfile('Ava', '🦊');
+    p.stars[levels[0].id] = 1;
+    expect(battleOpen(p, levels[0])).toBe(true);
+    // Open because of her history, not just earned: nothing to celebrate.
+    expect(openBattle(p, levels[0])).toBe(false);
+    expect(battleOpen(p, levels[1])).toBe(false);
+    p.settings.battleAlways = true;
+    expect(battleOpen(p, levels[1])).toBe(true);
+    expect(parseData(JSON.stringify({ version: 3, profiles: [p], activeId: p.id })).profiles[0].settings.battleAlways).toBe(true);
   });
 
   it('rush keeps a best score per level', () => {

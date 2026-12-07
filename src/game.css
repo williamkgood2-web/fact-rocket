@@ -2358,3 +2358,571 @@ button.sticker {
     }
   }
 }
+
+/* ---------- home: the battle is earned, the games are up front ---------- */
+
+.battle-btn .btn-text {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.battle-btn .btn-text small {
+  color: inherit;
+  opacity: 0.85;
+  font-size: 14px;
+}
+
+/* Not open yet: the level's boss sleeps behind the shield. */
+.battle-locked {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: 22px;
+  border: 2px dashed var(--line);
+  background: var(--card);
+}
+
+.locked-boss {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+
+.locked-boss .demon {
+  position: absolute;
+  inset: 0;
+  filter: grayscale(0.7) brightness(0.75);
+  animation: snooze 3.4s ease-in-out infinite;
+}
+
+.locked-boss .zzz {
+  position: absolute;
+  right: -8px;
+  top: -8px;
+  font-size: 20px;
+  animation: zzz 3.4s ease-in-out infinite;
+}
+
+@keyframes snooze {
+  50% {
+    transform: scale(1.05, 0.95) translateY(2px);
+  }
+}
+
+@keyframes zzz {
+  0%,
+  100% {
+    transform: translate(0, 2px) scale(0.85);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate(4px, -4px) scale(1.1);
+    opacity: 1;
+  }
+}
+
+.locked-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.locked-text b {
+  font-size: 18px;
+}
+
+.locked-text span {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* Practice and the arcade game, side by side and big. */
+.play-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.play-card {
+  border: 0;
+  border-radius: 22px;
+  padding: 10px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 4px 0 var(--accent-dark);
+}
+
+.play-card:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--accent-dark);
+}
+
+.play-card.rush {
+  color: #fff;
+  background: linear-gradient(160deg, #7a3cf0, #3a1a8f);
+  box-shadow: 0 4px 0 #24105e;
+}
+
+.play-card.rush:active {
+  box-shadow: 0 1px 0 #24105e;
+}
+
+.play-card b {
+  font-size: 21px;
+  line-height: 1.15;
+}
+
+.play-card small {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.9;
+  line-height: 1.2;
+}
+
+.play-art {
+  height: 68px;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+
+.play-emoji {
+  font-size: 50px;
+  line-height: 68px;
+}
+
+.play-art .demon {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex: none;
+}
+
+/* They march at her, one after the other. */
+.play-art.march .demon {
+  animation: march 1.1s ease-in-out infinite;
+}
+
+.play-art.march .demon:nth-child(2) {
+  width: 56px;
+  height: 56px;
+  animation-delay: -0.35s;
+}
+
+.play-art.march .demon:nth-child(3) {
+  animation-delay: -0.7s;
+}
+
+@keyframes march {
+  50% {
+    transform: translateY(-7px) rotate(-5deg);
+  }
+}
+
+.sprint-btn {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 17px;
+}
+
+/* The boss wakes when the shield is charged. */
+.boss-wakes {
+  position: relative;
+  height: 120px;
+}
+
+.boss-wakes .demon {
+  position: absolute;
+  inset: 0;
+  animation: wake 0.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+@keyframes wake {
+  from {
+    transform: scale(0.3) translateY(40px);
+    filter: grayscale(1) brightness(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .locked-boss .demon,
+  .locked-boss .zzz,
+  .play-art.march .demon,
+  .boss-wakes .demon {
+    animation: none !important;
+  }
+}
+
+.stop-label .gate-note {
+  display: block;
+  color: var(--gold-ink, #ffd23f);
+  font-weight: 800;
+}
+
+/* ---------- the fight at the end of a test: hits back, a finishing move, the walk to the next level ---------- */
+
+.bolt.back {
+  background: linear-gradient(270deg, transparent, #ff5a5a 40%, #ffd0d0);
+  box-shadow: 0 0 10px #ff3b3b;
+}
+
+.hero-fig.ouch {
+  animation: ouch 0.3s ease-out;
+}
+
+@keyframes ouch {
+  40% {
+    transform: translateX(-9px) rotate(-6deg);
+    filter: brightness(1.5) saturate(0.4) drop-shadow(0 0 8px #ff3b3b);
+  }
+}
+
+.strike-title.big {
+  animation: move-name 0.7s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes move-name {
+  from {
+    transform: scale(0.3) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+.strike-scene.finisher .strike-title {
+  color: #ffe27a;
+  text-shadow: 0 0 18px rgb(255 210 63 / 0.8);
+}
+
+/* She dashes at the boss and back. */
+.arena-hero.dash {
+  animation: dash 0.95s cubic-bezier(0.5, 0, 0.2, 1);
+  z-index: 2;
+}
+
+@keyframes dash {
+  0% {
+    transform: translateX(0);
+  }
+  30% {
+    transform: translateX(-26px) scale(0.96);
+  }
+  58% {
+    transform: translateX(min(34vw, 180px)) scale(1.12);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.slash {
+  position: absolute;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #fff 30%, #ffe27a 60%, transparent);
+  box-shadow: 0 0 18px #ffe27a, 0 0 30px #ff5cb4;
+  transform: translateX(-50%) rotate(-24deg) scaleX(0);
+  animation: slash 0.4s ease-out forwards;
+}
+
+@keyframes slash {
+  50% {
+    transform: translateX(-50%) rotate(-24deg) scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) rotate(-24deg) scaleX(1.2);
+    opacity: 0;
+  }
+}
+
+.strike-scene.flash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  pointer-events: none;
+  animation: flash 0.45s ease-out forwards;
+}
+
+@keyframes flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Not this time: the boss slips away. */
+.demon.escape {
+  animation: escape 1.1s ease-in forwards;
+}
+
+@keyframes escape {
+  25% {
+    transform: translateY(8px) scale(1.06, 0.92);
+  }
+  100% {
+    transform: translate(60vw, -50vh) rotate(30deg) scale(0.5);
+    opacity: 0;
+  }
+}
+
+/* Level up: the path to the next stop, and who is waiting there. */
+.level-path {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 8% 14%;
+}
+
+.path-stop {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+  background: #2bbf7a;
+  border: 4px solid #fff;
+}
+
+.path-stop.new {
+  background: #ff4fae;
+  animation: stop-open 0.6s 1.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  box-shadow: 0 0 24px rgb(255 210 63 / 0.8);
+}
+
+@keyframes stop-open {
+  from {
+    transform: scale(0.4);
+    filter: grayscale(1);
+    opacity: 0.5;
+  }
+}
+
+.path-line {
+  flex: 1;
+  height: 8px;
+  margin: 0 -4px 25px;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.25);
+  overflow: hidden;
+}
+
+.path-line i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #2bbf7a, #ffd23f);
+  transform-origin: left;
+  animation: path-fill 1.8s 0.2s ease-in-out both;
+}
+
+@keyframes path-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.path-walker {
+  position: absolute;
+  left: 8%;
+  bottom: calc(14% + 50px);
+  width: 58px;
+  height: max(36%, 64px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: walk 1.8s 0.2s ease-in-out both;
+}
+
+.path-walker .hero-fig {
+  height: 100%;
+  margin: 0;
+  animation: hop 0.36s ease-in-out 5;
+  animation-delay: 0.2s;
+}
+
+@keyframes walk {
+  to {
+    left: calc(92% - 58px);
+  }
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.path-boss {
+  position: absolute;
+  right: 2%;
+  top: -8%;
+  width: 96px;
+  height: 34%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: boss-peek 0.7s 2.3s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.path-boss .demon {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.path-boss small {
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+@keyframes boss-peek {
+  from {
+    transform: translateY(-30px) scale(0.5);
+    opacity: 0;
+  }
+}
+
+/* ---------- art: starter hunters, a hero who is alive, stage lights ---------- */
+
+.starters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.starter {
+  border: 3px solid transparent;
+  border-radius: 18px;
+  padding: 8px 4px 6px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 16px;
+}
+
+.starter.on {
+  border-color: var(--primary);
+  box-shadow: 0 0 18px rgb(255 92 180 / 0.45);
+}
+
+.starter .hero-fig {
+  height: 104px;
+  margin: 0;
+}
+
+/* Where she is the star of the screen, she blinks, her hair moves and her blade glows. */
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl :is(.hg-eyes-cool, .hg-hair-back) {
+  transform-box: fill-box;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl .hg-eyes-cool {
+  transform-origin: 50% 60%;
+  animation: blink 4.6s infinite;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon, .starter.on) .hero-girl .hg-hair-back {
+  transform-origin: 50% 8%;
+  animation: hair-sway 3.6s ease-in-out infinite;
+}
+
+:is(.buddy, .stage-hero, .shop-hero, .arena-hero, .popup-art, .results-icon) .hero-girl .hg-blade {
+  animation: blade-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes hair-sway {
+  0%,
+  100% {
+    transform: rotate(-1.6deg) skewX(-1deg);
+  }
+  50% {
+    transform: rotate(1.6deg) skewX(1deg);
+  }
+}
+
+@keyframes blade-glow {
+  50% {
+    filter: drop-shadow(0 0 5px #fff) brightness(1.25);
+  }
+}
+
+/* Stage lights sweep behind every battle. */
+.stage,
+.strike-scene {
+  isolation: isolate;
+}
+
+.stage::before,
+.strike-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    conic-gradient(from 168deg at 22% -10%, transparent 0deg, rgb(255 92 180 / 0.34) 7deg, transparent 15deg),
+    conic-gradient(from 176deg at 78% -10%, transparent 0deg, rgb(79 227 255 / 0.3) 7deg, transparent 15deg),
+    conic-gradient(from 172deg at 50% -10%, transparent 0deg, rgb(255 210 63 / 0.2) 6deg, transparent 13deg);
+  animation: lights 5s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+
+@keyframes lights {
+  from {
+    transform: rotate(-7deg) scaleX(1.15);
+  }
+  to {
+    transform: rotate(7deg) scaleX(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-girl :is(.hg-eyes-cool, .hg-hair-back, .hg-blade),
+  .stage::before,
+  .strike-scene::before {
+    animation: none !important;
+  }
+}

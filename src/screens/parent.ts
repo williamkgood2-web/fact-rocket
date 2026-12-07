@@ -4,7 +4,6 @@ import { currentStreak, dayKey, factStatus, SPEED_STEP_MS, weakFacts, type FactS
 import { factSolved, makeFact, TRACKS, getTrack, type Fact } from '../skills';
 import { clearProgress, openFacts, parseData, switchTrack, trackOf, unlockedIndex, type AppData, type Profile, type TestRecord } from '../store';
 import { setSoundEnabled } from '../sound';
-import { setTheme, THEMES, type ThemeId } from '../theme';
 import { canSpeak, speak } from '../speech';
 
 const STATUS_LABEL: Record<FactStatus, string> = {
@@ -122,6 +121,14 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       save();
     },
   });
+  const battleBox = h('input', {
+    type: 'checkbox',
+    checked: st.battleAlways,
+    onchange: (e: Event) => {
+      st.battleAlways = (e.target as HTMLInputElement).checked;
+      save();
+    },
+  });
   const readBox = h('input', {
     type: 'checkbox',
     checked: st.readAloud,
@@ -131,20 +138,6 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       if (st.readAloud) speak('8 plus 5');
     },
   });
-
-  const themeSelect = h(
-    'select',
-    {
-      class: 'input',
-      onchange: (e: Event) => {
-        st.theme = (e.target as HTMLSelectElement).value as ThemeId;
-        save();
-        if (p.id === app.profile.id) setTheme(st.theme);
-        reload();
-      },
-    },
-    THEMES.map((t) => h('option', { value: t.id, selected: t.id === st.theme }, `${t.icon} ${t.name}`)),
-  );
 
   const summary = h('p', { class: 'note' }, passRule());
 
@@ -445,7 +438,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
           h('label', { class: 'field' }, h('span', null, 'Purple (super fast) under'), slowSelect),
         ),
         summary,
-        h('label', { class: 'field' }, h('span', null, 'Look'), themeSelect),
+        h('label', { class: 'check' }, battleBox, h('span', null, 'Timed test always open. Normally a level’s test opens once she knows about 70% of its facts fast, and then stays open.')),
         h('label', { class: 'check' }, soundBox, h('span', null, 'Sound effects')),
         canSpeak()
           ? h('label', { class: 'check' }, readBox, h('span', null, 'Read problems aloud in practice, review and warm-up (word problems are always read). Kids can also tap 🔊 to hear one again.'))

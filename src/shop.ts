@@ -173,6 +173,21 @@ export const ITEMS: Item[] = [
 ];
 
 /** The shelves of the shop, per look. */
+/** Three hunters to start as. Each is only a starting point: everything can be changed in the shop. */
+export const STARTERS: { name: string; look: Partial<HunterLook> }[] = [
+  { name: 'Nova', look: {} },
+  { name: 'Marin', look: { skin: 'honey', eyes: 'ocean', hair: 'black', style: 'bob', outfit: 'ocean', weapon: 'sword' } },
+  { name: 'Soleil', look: { skin: 'bronze', eyes: 'amber', hair: 'ginger', style: 'pony', outfit: 'sunshine', weapon: 'wand' } },
+];
+
+/** Dresses a new player as one of the starters; she owns what it comes with. */
+export function startAs(p: Profile, starter: (typeof STARTERS)[number], now = new Date()): void {
+  for (const [slot, value] of Object.entries(starter.look)) {
+    p.owned[`${slot}:${value}`] = now.toISOString();
+    p.wearing[slot] = value;
+  }
+}
+
 export const SLOTS: Record<ThemeId, { slot: Slot; label: string; icon: string }[]> = {
   hunter: [
     { slot: 'hair', label: 'Hair color', icon: '🎨' },

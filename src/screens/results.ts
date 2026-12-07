@@ -1,6 +1,7 @@
 import type { App, Screen, ScreenFn } from '../app';
 import { confetti, fmtTime, h } from '../dom';
 import { factText, type Fact } from '../skills';
+import { worn } from '../shop';
 import { sfx } from '../sound';
 import { stickerById } from '../stickers';
 import { levelById } from '../store';
@@ -109,6 +110,8 @@ export const resultsScreen: ScreenFn<ResultsScreen> = (root, app: App, s) => {
       answers: s.results.map((r) => r.correct),
       outcome: o,
       boss: foesFor(level, index).boss,
+      weapon: worn(p, 'weapon'),
+      next: next ? { number: next.index + 1, name: next.level.name, boss: foesFor(next.level, next.index).boss } : null,
       onDone: showCard,
     });
   } else showCard();

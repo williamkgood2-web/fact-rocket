@@ -3,8 +3,8 @@ import { creature } from '../creatures';
 import { h, starsView } from '../dom';
 import { levelPower } from '../rewards';
 import { getTrack, type Level } from '../skills';
-import { activeLevel, switchTrack, unlockedIn } from '../store';
-import { foesFor, heroFig, isBossLevel } from '../theme';
+import { activeLevel, battleOpen, switchTrack, unlockedIn } from '../store';
+import { foesFor, heroFig, isBossLevel, words } from '../theme';
 import { tabBar } from '../widgets';
 
 /** Space between stops on the path, and room for each zone's banner, in px. */
@@ -93,6 +93,10 @@ export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
         { class: `stop-label ${side} ${locked ? 'locked' : ''}`, style: `top: ${st.y}px; --x: ${st.x}%`, 'aria-hidden': 'true' },
         h('b', null, level.name),
         boss ? h('small', null, locked ? 'Boss level' : `Boss: ${boss.name}`) : null,
+        // The level she has to beat next: is its battle open yet?
+        !locked && index === maxIndex && stars < 2
+          ? h('small', { class: 'gate-note' }, battleOpen(p, level) ? `${words().testIcon} ${words().testLabel} open!` : `🔒 ${words().powerLabel} ${power.have}/${power.need}`)
+          : null,
       ),
       isHere ? h('div', { class: `map-hero ${st.x < 50 ? 'out-left' : 'out-right'}`, style: `left: ${st.x}%; top: ${st.y}px`, 'aria-hidden': 'true' }, heroFig('cool')) : null,
     ];
