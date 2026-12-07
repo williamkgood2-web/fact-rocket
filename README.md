@@ -1,4 +1,4 @@
-# Fact Rocket
+# Fact Hunter
 
 Math fact practice for kids that plays like a game: every right answer zaps a foe, combos and
 daily quests earn gems, and gems dress up the player's own hero. Underneath it is still the
@@ -96,13 +96,11 @@ Players from before the game layer get a one-time welcome gift of gems for what 
 
 ## Looks
 
-Each player has a look, picked on the welcome screen or under Grown-ups → Timed test rules → Look.
-**Demon Hunter** (the default) is a neon night-time stage: the foes are demons, the timed test is a
+There is one look. **Demon Hunter** is a neon night-time stage: the foes are demons, the timed test is a
 "Demon battle", and the cards are K-pop style photocards. The hero is an original chibi hunter
 (long dark-to-pink hair and a glowing glaive to start with) that the player dresses up.
-**Rocket** is the bright purple look: the hero is a rocket to paint, with her buddy at the window,
-and the foes are space blobs. Progress, gems and cards are the same either way; only the look changes,
-and each look has its own shelves in the shop.
+(The app began as Fact Rocket. Its rocket look is still in the code, unused, and the repository,
+the saved-data key and the offline cache keep the old name so nobody's progress is lost.)
 
 All the art is drawn in code (inline SVG) and the sounds are made in code, so there is nothing to
 download and the app stays small and works offline. Effects are toned down when the device asks for

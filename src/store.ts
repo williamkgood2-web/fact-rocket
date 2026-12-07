@@ -202,7 +202,7 @@ const DATA_VERSION = 3;
 
 export function parseData(text: string): AppData {
   const raw = JSON.parse(text) as { version?: number; profiles?: Partial<Profile>[]; activeId?: string | null };
-  if (!raw || !Array.isArray(raw.profiles)) throw new Error('Not a Fact Rocket backup');
+  if (!raw || !Array.isArray(raw.profiles)) throw new Error('Not a Fact Hunter backup');
   const from = raw.version ?? 1;
   const upgrade = (p: Partial<Profile>) => {
     if (from < 2) p = upgradeToV2(p);

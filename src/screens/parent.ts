@@ -290,7 +290,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
   // ---------- data ----------
   const exportData = () => {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `fact-rocket-backup-${dayKey()}.json` }) as HTMLAnchorElement;
+    const a = h('a', { href: URL.createObjectURL(blob), download: `fact-hunter-backup-${dayKey()}.json` }) as HTMLAnchorElement;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
@@ -305,7 +305,7 @@ export const parentScreen: ScreenFn<{ profileId?: string }> = (root, app, s) => 
       try {
         next = parseData(await file.text());
       } catch {
-        alert('That file isn’t a Fact Rocket backup.');
+        alert('That file isn’t a Fact Hunter backup.');
         return;
       }
       if (!confirm(`Replace everything on this device with the backup (${next.profiles.length} player${next.profiles.length === 1 ? '' : 's'})?`)) return;

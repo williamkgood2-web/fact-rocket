@@ -127,7 +127,7 @@ export const welcomeScreen: ScreenFn<{ fromParent?: boolean }> = (root, app, s) 
       s.fromParent
         ? h('button', { class: 'link-btn', type: 'button', onclick: () => app.go({ name: 'parent' }) }, '← Back')
         : null,
-      h('div', { class: 'hero' }, hero, h('h1', null, s.fromParent ? 'Add a player' : 'Welcome to Fact Rocket')),
+      h('div', { class: 'hero' }, hero, h('h1', null, s.fromParent ? 'Add a player' : 'Welcome to Fact Hunter')),
       s.fromParent ? null : h('p', { class: 'muted center' }, 'Grown-up setup: who will be practicing?'),
       h(
         'div',
