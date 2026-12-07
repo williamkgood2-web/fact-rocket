@@ -93,6 +93,19 @@ const EXTRA: Record<Extra, string> = {
   feet: '<ellipse class="d-body" cx="36" cy="92" rx="10" ry="5"/><ellipse class="d-body" cx="64" cy="92" rx="10" ry="5"/>',
 };
 
+/** A soft highlight on the top left and a shadow under the chin, so a body reads as round and not flat. */
+const shine = (x: number, y: number, rx = 9, ry = 5) =>
+  `<ellipse class="d-shine" cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(-32 ${x} ${y})"/><circle class="d-shine" cx="${x + rx + 3}" cy="${y - ry - 1}" r="1.8"/>`;
+const SHINE: Record<Body, string> = {
+  blob: shine(33, 37) + '<path class="d-shade" d="M24 80 C30 89 40 93 50 93 C60 93 70 89 76 80 C68 85 60 87 50 87 C40 87 32 85 24 80 Z"/>',
+  ghost: shine(33, 35) + '<path class="d-shade" d="M16 78 L16 91 C21 85 26 85 30 91 C34 96 40 96 44 91 C47 86 53 86 56 91 C60 96 66 96 70 91 C74 85 79 85 84 91 L84 78 C70 84 30 84 16 78 Z"/>',
+  round: shine(31, 39) + '<path class="d-shade" d="M13 72 C20 86 34 92 50 92 C66 92 80 86 87 72 C78 82 66 86 50 86 C34 86 22 82 13 72 Z"/>',
+  drop: shine(34, 50, 7, 4) + '<path class="d-shade" d="M16 74 C21 87 34 93 50 93 C66 93 79 87 84 74 C76 84 64 87 50 87 C36 87 24 84 16 74 Z"/>',
+  chonk: shine(30, 38) + '<path class="d-shade" d="M13 74 L13 71 C13 85 22 93 35 93 L65 93 C78 93 87 85 87 71 L87 74 C84 83 76 87 65 87 L35 87 C24 87 16 83 13 74 Z"/>',
+  tri: shine(42, 37, 6, 3.5) + '<path class="d-shade" d="M13 80 C10 88 15 93 24 93 L76 93 C85 93 90 88 87 80 C84 85 80 87 74 87 L26 87 C20 87 16 85 13 80 Z"/>',
+  spiky: shine(36, 43, 7, 4),
+};
+
 /** Dizzy eyes shown for a moment when a foe is zapped. */
 const KO = '<g class="d-ko"><path class="d-line thick" d="M31 51 L45 63 M45 51 L31 63 M55 51 L69 63 M69 51 L55 63"/></g>';
 
@@ -102,13 +115,13 @@ function svg(s: Species): string {
   const front = extras.filter((e) => e !== 'wings' && e !== 'tail' && e !== 'crown').map((e) => EXTRA[e]);
   // A crown sits where horns would be, so a crowned boss wears its horns a little lower and wider.
   const crown = extras.includes('crown') ? EXTRA.crown : '';
-  return `<svg class="demon-svg" viewBox="-4 -4 108 104" aria-hidden="true" focusable="false">${back.join('')}${HORNS[s.horns]}${BODY[s.body]}${front.join('')}<g class="d-face">${EYES[s.eyes]}</g>${KO}${MOUTH[s.mouth]}${crown}</svg>`;
+  return `<svg class="demon-svg" viewBox="-4 -4 108 104" aria-hidden="true" focusable="false">${back.join('')}${HORNS[s.horns]}${BODY[s.body]}${SHINE[s.body]}${front.join('')}<g class="d-face">${EYES[s.eyes]}</g>${KO}${MOUTH[s.mouth]}${crown}</svg>`;
 }
 
 /** A foe ready to put on the page: a .demon box carrying its colors, with the drawing inside. */
 export function creature(s: Species, o: { golden?: boolean } = {}): HTMLElement {
   const el = document.createElement('div');
-  el.className = `demon${s.boss ? ' boss' : ''}${o.golden ? ' golden' : ''}`;
+  el.className = `demon b-${s.body}${s.boss ? ' boss' : ''}${o.golden ? ' golden' : ''}`;
   el.dataset.species = s.id;
   const [body, horn, glow] = o.golden ? ['#ffc93a', '#fff3b0', '#ffe27a'] : s.colors;
   el.style.setProperty('--d-body', body);

@@ -374,14 +374,20 @@ export function hunterMarkup(look: HunterLook, pose: 'cool' | 'cheer' = 'cool'):
   <path d="M55 158 h14 v8 a3 3 0 0 1 -3 3 h-11 z" fill="${o.boots}" ${stroke()}/>
   <path d="M71 158 h14 v11 h-11 a3 3 0 0 1 -3 -3 z" fill="${o.boots}" ${stroke()}/>
   <path d="M55 166 h14 M71 166 h14" stroke="${o.trim}" stroke-width="2.5"/>
+  <path d="M58 147.5 h9 M73 147.5 h9" stroke="${o.trim}" stroke-width="2" opacity=".85"/>
+  <path d="M57.5 160.5 v3 M73.5 160.5 v3" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".4"/>
 
   <path d="M54 122 L86 122 L92 140 L48 140 Z" fill="${o.skirt}" ${stroke()}/>
   <path d="M60 124 L57 140 M70 124 L70 140 M80 124 L83 140" stroke="${o.pleat}" stroke-width="1.5"/>
+  <path d="M49.4 137 L90.6 137" stroke="${o.trim}" stroke-width="1.8" opacity=".9"/>
 
   <path d="M60 90 L80 90 L84 122 L56 122 Z" fill="${o.top}"/>
-  <path d="M63 98 L77 98" stroke="${o.gold}" stroke-width="2" stroke-linecap="round"/>
+  <path d="M63 97 L77 97" stroke="${o.gold}" stroke-width="2" stroke-linecap="round"/>
+  <path d="${starPath(70, 109, 5, 2.1)}" fill="${o.gold}" ${stroke(1)}/>
   <path d="M58 88 C50 90 46 96 47 104 L52 124 L62 124 L62 92 Z M82 88 C90 90 94 96 93 104 L88 124 L78 124 L78 92 Z" fill="${o.jacket}" ${stroke()}/>
   <path d="M62 92 L62 124 M78 92 L78 124" stroke="${o.trim}" stroke-width="2"/>
+  <path d="M50.5 99 C50 95 52 92.5 55.5 91.2 M89.5 99 C90 95 88 92.5 84.5 91.2" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".28"/>
+  <circle cx="57" cy="103" r="1.5" fill="${o.gold}"/><circle cx="57" cy="110" r="1.5" fill="${o.gold}"/><circle cx="83" cy="103" r="1.5" fill="${o.gold}"/><circle cx="83" cy="110" r="1.5" fill="${o.gold}"/>
   <rect x="54" y="120" width="32" height="5" rx="2" fill="${o.gold}" ${stroke(1.2)}/>
   <rect x="67" y="119" width="6" height="7" rx="1.5" fill="#fff8d6" ${stroke(1.2)}/>
 
@@ -393,6 +399,9 @@ export function hunterMarkup(look: HunterLook, pose: 'cool' | 'cheer' = 'cool'):
   ${hp.top}
   <rect x="64" y="80" width="12" height="12" rx="4" fill="${skin.shade}"/>
   <path d="M40 55 C40 31 54 21 70 21 C86 21 100 31 100 55 C100 75 88 89 70 89 C52 89 40 75 40 55 Z" fill="${skin.face}" ${stroke(1.6)}/>
+  <path d="M64.4 85.6 Q70 89.4 75.6 85.6" stroke="${o.trim}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <circle cx="70" cy="88.4" r="1.9" fill="${o.gold}" ${stroke(0.8)}/>
+  <path d="M69.6 69.4 q1.3 1.3 0 2.4" stroke="${skin.shade}" stroke-width="1.5" fill="none" stroke-linecap="round"/>
   <circle cx="41.5" cy="70" r="3.4" fill="none" stroke="${o.gold}" stroke-width="2"/>
   <circle cx="98.5" cy="70" r="3.4" fill="none" stroke="${o.gold}" stroke-width="2"/>
   ${hat.under}
@@ -419,6 +428,7 @@ export function hunterMarkup(look: HunterLook, pose: 'cool' | 'cheer' = 'cool'):
     <path d="M43 59 L38.5 56.5" stroke="#14061f" stroke-width="2.4" stroke-linecap="round"/>
     <path d="M98 60 C96 51 80 48 72 56" stroke="#14061f" stroke-width="3" fill="none" stroke-linecap="round"/>
     <path d="M97 59 L101.5 56.5" stroke="#14061f" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M49 66.6 Q55 69.4 62 66.4 M91 66.6 Q85 69.4 78 66.4" stroke="#14061f" stroke-width="1" fill="none" stroke-linecap="round" opacity=".45"/>
   </g>
   <g class="hg-eyes-happy">
     <path d="M47 62 C51 55 60 55 64 62" stroke="#14061f" stroke-width="3.2" fill="none" stroke-linecap="round"/>
@@ -431,6 +441,7 @@ export function hunterMarkup(look: HunterLook, pose: 'cool' | 'cheer' = 'cool'):
   <path fill="${url('hair')}" d="M37 57 C33 30 50 13 72 13 C93 13 106 28 103 55 C101 48 98 43 93 40 C93 43 92 45 89 46 C87 40 82 37 76 36 C75 40 72 42 68 43 C66 38 62 35 57 35 C54 40 47 46 37 57 Z" ${stroke(1.4)}/>
   <path d="M47 25 C55 20 62 23 63 34" stroke="${hair.streak}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".9"/>
   <path d="M80 18 C88 20 92 26 94 33" stroke="#ffffff" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".35"/>
+  <path d="M46 34 C56 26.5 70 25 84 27.5" stroke="#ffffff" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".16"/>
   <path fill="${url('hair')}" d="${lockL}" ${stroke(1.2)}/>
   <path fill="${url('hair')}" d="${lockR}" ${stroke(1.2)}/>
   <path d="M48 47.5 Q54.5 44 61 45.5" stroke="${hair.brow}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
