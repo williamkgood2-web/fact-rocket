@@ -964,10 +964,10 @@
 /* What she says sits in a row of its own between the two of them. A long hello (a long name on
    a small phone) makes the row taller and pushes the card down, and never climbs over the top bar. */
 .hello {
-  min-height: 96px;
+  min-height: 122px;
   /* The row and the card touch: this takes the screen's gap back. */
   margin-bottom: -16px;
-  padding: 0 88px 14px 118px;
+  padding: 0 88px 14px 142px;
   display: flex;
   align-items: flex-end;
 }
@@ -987,8 +987,8 @@
   position: absolute;
   left: 22px;
   bottom: 100%;
-  width: 84px;
-  height: 92px;
+  width: 110px;
+  height: 120px;
   border: 0;
   padding: 0;
   background: none;
@@ -1066,7 +1066,7 @@
     left: 14px;
   }
   .hello {
-    padding-left: 108px;
+    padding-left: 130px;
     padding-right: 64px;
   }
   .hello .bubble {
@@ -2630,28 +2630,6 @@ button.sticker {
   }
 }
 
-.slash {
-  position: absolute;
-  height: 10px;
-  margin-top: -5px;
-  border-radius: 99px;
-  background: linear-gradient(90deg, transparent, #fff 30%, #ffe27a 60%, transparent);
-  box-shadow: 0 0 18px #ffe27a, 0 0 30px #ff5cb4;
-  transform: translateX(-50%) rotate(-24deg) scaleX(0);
-  animation: slash 0.4s ease-out forwards;
-}
-
-@keyframes slash {
-  50% {
-    transform: translateX(-50%) rotate(-24deg) scaleX(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(-50%) rotate(-24deg) scaleX(1.2);
-    opacity: 0;
-  }
-}
-
 .strike-scene.flash::after {
   content: '';
   position: absolute;
@@ -2924,5 +2902,315 @@ button.sticker {
   .stage::before,
   .strike-scene::before {
     animation: none !important;
+  }
+}
+
+/* ---------- finishing moves: one for each thing she can carry ---------- */
+
+.fin {
+  position: absolute;
+  pointer-events: none;
+  --glow: #ffe27a;
+  --s: 120px;
+}
+
+/* A straight cut (and a second one across it for the sword). */
+.fin-cut {
+  width: calc(var(--s) * 1.8);
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #fff 30%, var(--glow) 60%, transparent);
+  box-shadow: 0 0 18px var(--glow), 0 0 30px #ff5cb4;
+  --r: -24deg;
+  transform: translateX(-50%) rotate(var(--r)) scaleX(0);
+  animation: fin-cut 0.4s ease-out forwards;
+}
+
+.fin-cut.cross {
+  --r: 24deg;
+  animation-delay: 0.12s;
+}
+
+@keyframes fin-cut {
+  50% {
+    transform: translateX(-50%) rotate(var(--r)) scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-50%) rotate(var(--r)) scaleX(1.2);
+    opacity: 0;
+  }
+}
+
+/* The glaive: a wide crescent swept across the boss. */
+.fin-arc {
+  width: calc(var(--s) * 1.7);
+  height: calc(var(--s) * 1.7);
+  margin: calc(var(--s) * -0.85) 0 0 calc(var(--s) * -0.85);
+  border-radius: 50%;
+  border: 9px solid transparent;
+  border-top-color: #fff;
+  border-right-color: var(--glow);
+  filter: drop-shadow(0 0 10px var(--glow));
+  animation: fin-arc 0.5s cubic-bezier(0.3, 0, 0.2, 1) forwards;
+}
+
+@keyframes fin-arc {
+  from {
+    transform: rotate(-150deg) scale(0.7);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(80deg) scale(1.1);
+    opacity: 0;
+  }
+}
+
+/* The wand: stars burst out from the boss. */
+.fin-star {
+  width: calc(var(--s) * 0.24);
+  height: calc(var(--s) * 0.24);
+  margin: calc(var(--s) * -0.12) 0 0 calc(var(--s) * -0.12);
+  background: var(--glow);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 76%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
+  animation: fin-star 0.6s ease-out forwards;
+}
+
+@keyframes fin-star {
+  from {
+    transform: rotate(var(--a)) translateY(0) scale(0.3);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: rotate(var(--a)) translateY(calc(var(--s) * -1.1)) scale(1.2) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+/* The light stick: beams come down, one after another. */
+.fin-beam {
+  width: calc(var(--s) * 0.2);
+  height: calc(var(--s) * 3);
+  margin: calc(var(--s) * -2.5) 0 0 calc(var(--s) * (var(--x) - 0.1));
+  border-radius: 99px;
+  background: linear-gradient(180deg, transparent, var(--glow) 40%, #fff);
+  box-shadow: 0 0 16px var(--glow);
+  transform-origin: 50% 0;
+  transform: scaleY(0);
+  animation: fin-beam 0.42s ease-in forwards;
+}
+
+@keyframes fin-beam {
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1) scaleX(0.2);
+    opacity: 0;
+  }
+}
+
+/* The moon staff: a crescent drops out of the sky. */
+.fin-moon {
+  width: calc(var(--s) * 0.9);
+  height: calc(var(--s) * 0.9);
+  margin: calc(var(--s) * -0.45) 0 0 calc(var(--s) * -0.45);
+  border-radius: 50%;
+  box-shadow: inset calc(var(--s) * -0.2) calc(var(--s) * 0.06) 0 0 var(--glow);
+  filter: drop-shadow(0 0 12px var(--glow));
+  animation: fin-moon 0.55s cubic-bezier(0.5, 0, 0.9, 0.5) forwards;
+}
+
+@keyframes fin-moon {
+  from {
+    transform: translate(calc(var(--s) * -0.9), calc(var(--s) * -1.6)) rotate(-200deg) scale(0.5);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  80% {
+    transform: translate(0, 0) rotate(20deg) scale(1.1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(0, 0) rotate(30deg) scale(1.5);
+    opacity: 0;
+  }
+}
+
+/* The microphone: rings of sound roll over the boss. */
+.fin-ring {
+  width: calc(var(--s) * 0.5);
+  height: calc(var(--s) * 0.5);
+  margin: calc(var(--s) * -0.25) 0 0 calc(var(--s) * -0.25);
+  border-radius: 50%;
+  border: 6px solid var(--glow);
+  box-shadow: 0 0 14px var(--glow), inset 0 0 10px var(--glow);
+  opacity: 0;
+  animation: fin-ring 0.55s ease-out forwards;
+}
+
+@keyframes fin-ring {
+  from {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  to {
+    transform: scale(3.4);
+    opacity: 0;
+  }
+}
+
+/* ---------- foes with a bit of life: light and shade, a blink, and a way of moving for each shape ---------- */
+
+.d-shine {
+  fill: #fff;
+  opacity: 0.26;
+}
+
+.d-shade {
+  fill: var(--d-ink);
+  opacity: 0.22;
+}
+
+.demon.golden .d-shine {
+  opacity: 0.6;
+}
+
+.d-face {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  animation: d-blink 4.6s infinite;
+}
+
+.demon:where(.b-round, .b-chonk) .d-face {
+  animation-duration: 5.7s;
+}
+
+.demon:where(.b-ghost, .b-drop) .d-face {
+  animation-duration: 6.4s;
+  animation-delay: -2s;
+}
+
+@keyframes d-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+
+.demon:where(.b-ghost) svg {
+  animation: d-float 3.4s ease-in-out infinite;
+}
+
+.demon:where(.b-blob) svg {
+  animation: d-squish 2.2s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.demon:where(.b-chonk) svg {
+  animation: d-stomp 1.9s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+.demon:where(.b-spiky) svg {
+  animation: d-jitter 2.6s ease-in-out infinite;
+}
+
+.demon:where(.b-drop, .b-tri) svg {
+  animation: d-sway 2.8s ease-in-out infinite;
+  transform-origin: 50% 100%;
+}
+
+@keyframes d-float {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-2deg);
+  }
+  50% {
+    transform: translate(3px, -7px) rotate(2deg);
+  }
+}
+
+@keyframes d-squish {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.06, 0.93);
+  }
+}
+
+@keyframes d-stomp {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  30% {
+    transform: translateY(-6px) scale(0.97, 1.03);
+  }
+  45% {
+    transform: translateY(0) scale(1.05, 0.94);
+  }
+}
+
+@keyframes d-jitter {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg) translateY(-3px);
+  }
+}
+
+@keyframes d-sway {
+  0%,
+  100% {
+    transform: rotate(-3.5deg);
+  }
+  50% {
+    transform: rotate(3.5deg);
+  }
+}
+
+/* Nearly beaten: the boss can tell. */
+.arena-foe .demon.scared:not(.zapped, .escape) svg {
+  animation: d-shiver 0.16s linear infinite;
+}
+
+@keyframes d-shiver {
+  0%,
+  100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .d-face,
+  .demon svg,
+  .arena-foe .demon.scared:not(.zapped, .escape) svg {
+    animation: none;
+  }
+
+  .fin {
+    animation-duration: 0.01s;
   }
 }

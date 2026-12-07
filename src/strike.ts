@@ -7,6 +7,7 @@
 import { setPose } from './art';
 import { creature, type Species } from './creatures';
 import { h, pulse } from './dom';
+import { WEAPON_GLOW } from './hero';
 import type { TestOutcome } from './engine';
 import { calm, sparks } from './fx';
 import { sfx } from './sound';
@@ -29,6 +30,44 @@ const MOVES: Record<string, string> = {
   moon: 'Crescent strike!',
   mic: 'Power note!',
 };
+
+/** Draws the blow itself over the boss: a different one for each thing she can carry. */
+function finishingBlow(fx: HTMLElement, c: { x: number; y: number; size: number }, weapon: string): void {
+  const put = (kind: string, vars: Record<string, string> = {}, delay = 0) => {
+    const el = h('span', { class: `fin ${kind}` });
+    el.style.left = `${c.x}px`;
+    el.style.top = `${c.y}px`;
+    el.style.setProperty('--s', `${Math.round(c.size)}px`);
+    el.style.setProperty('--glow', WEAPON_GLOW[weapon as keyof typeof WEAPON_GLOW] ?? '#ffe27a');
+    for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+    if (delay) el.style.animationDelay = `${delay}ms`;
+    fx.append(el);
+  };
+  switch (weapon) {
+    case 'sword':
+      put('fin-cut');
+      put('fin-cut cross');
+      break;
+    case 'wand':
+      for (let i = 0; i < 8; i++) put('fin-star', { '--a': `${i * 45}deg` });
+      break;
+    case 'stick':
+      [-0.5, 0.5, 0].forEach((x, i) => put('fin-beam', { '--x': String(x) }, i * 90));
+      break;
+    case 'moon':
+      put('fin-moon');
+      break;
+    case 'mic':
+      for (let i = 0; i < 3; i++) put('fin-ring', {}, i * 110);
+      break;
+    case 'glaive':
+      put('fin-arc');
+      put('fin-cut');
+      break;
+    default:
+      put('fin-cut');
+  }
+}
 
 export interface NextLevel {
   /** Its number, counting from 1. */
@@ -106,6 +145,7 @@ export function finalStrike(
     hpFill.style.width = `${need ? (left / need) * 100 : 0}%`;
     hpText.textContent = String(left);
     foe.classList.toggle('dizzy', left === 0);
+    foe.classList.toggle('scared', left > 0 && left <= need * 0.3);
   };
   setHp();
 
@@ -160,12 +200,7 @@ export function finalStrike(
       pulse(arena.querySelector<HTMLElement>('.arena-hero')!, 'dash', FINISH_MS);
     });
     at(endAt + FINISH_MS * 0.55, () => {
-      const c = center(foe);
-      const slash = h('span', { class: 'slash' });
-      slash.style.left = `${c.x}px`;
-      slash.style.top = `${c.y}px`;
-      slash.style.width = `${c.size * 1.7}px`;
-      fx.append(slash);
+      finishingBlow(fx, center(foe), o.weapon ?? '');
       pulse(scene, 'flash', 450);
     });
     at(endAt + FINISH_MS, () => {
