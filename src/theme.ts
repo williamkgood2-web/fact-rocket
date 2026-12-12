@@ -6,7 +6,7 @@
 import { emblem, hunterFig, rocketFig, type Looks, type Pose } from './art';
 import { BLOB_BOSSES, BLOBS, DEMON_BOSSES, DEMONS, levelCast, type Cast, type LevelCast, type Species } from './creatures';
 import type { Quest, RewardLine } from './rewards';
-import { TRACKS } from './skills';
+import { TRACKS, isAddSheet } from './skills';
 import { setSoundStyle } from './sound';
 
 export type ThemeId = 'hunter' | 'rocket';
@@ -253,9 +253,19 @@ const BOSS_TURN = new Map(
     .map((l, turn) => [l.id, turn] as const),
 );
 
+/**
+ * A level's place on its path for picking foes. Sheets that joined a path later keep their real place,
+ * but are not counted for the levels after them, so those keep the foes she already knows there.
+ */
+const CAST_PLACE = new Map<string, number>();
+for (const t of TRACKS) {
+  let place = 0;
+  t.levels.forEach((l, i) => CAST_PLACE.set(l.id, isAddSheet(l.id) ? i : place++));
+}
+
 /** Who lives in a level, in the current look. */
 export function foesFor(level: { id: string; name: string }, index: number): LevelCast {
-  return levelCast(CASTS[current], index, BOSS_TURN.get(level.id) ?? 0, isBossLevel(level));
+  return levelCast(CASTS[current], CAST_PLACE.get(level.id) ?? index, BOSS_TURN.get(level.id) ?? 0, isBossLevel(level));
 }
 
 /** Every foe of the current look, bosses last (the book of foes). */

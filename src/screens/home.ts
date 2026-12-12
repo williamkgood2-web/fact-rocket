@@ -4,6 +4,7 @@ import { confetti, fmtTime, h, popup, pulse, starsView } from '../dom';
 import { currentStreak, dayKey, weakFacts } from '../engine';
 import { countUp, flyGems } from '../fx';
 import { allQuestsDone, chestCoins, type Quest } from '../rewards';
+import { DEFAULT_TRACK, getTrack, isAddSheet } from '../skills';
 import { sfx } from '../sound';
 import { awardStickers } from '../stickers';
 import { activeLevel, activePower, battleOpen, ensureDaily, giftWaiting, openBattle, openFacts, openGift, trackOf } from '../store';
@@ -299,6 +300,28 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
     );
   }
 
+  // The school's addition sheets joined the map behind her: say so once, and take her there.
+  const tellNews = () => {
+    if (p.news !== 'add-sheets') return;
+    const sheets = getTrack(DEFAULT_TRACK).levels.filter((l) => isAddSheet(l.id));
+    popup(
+      root,
+      [
+        h('div', { class: 'popup-art', 'aria-hidden': 'true' }, heroFig('cheer')),
+        h('h2', null, 'New on the map!'),
+        h('p', { class: 'dialog-text' }, 'The plus sheets from school are here, like the take-away ones:'),
+        h('p', { class: 'badge unlock' }, `${sheets[0].name.replace(' Families', '')} up to ${sheets[sheets.length - 1].name}`),
+      ],
+      'Show me',
+      () => {
+        p.news = undefined;
+        if (!p.tracks.includes(DEFAULT_TRACK)) p.tracks.push(DEFAULT_TRACK);
+        app.save();
+        app.go({ name: 'levels', trackId: DEFAULT_TRACK, focus: sheets[0].id });
+      },
+    );
+  };
+
   // She has just charged the shield: the boss wakes up and the battle opens.
   if (justOpened && !p.welcome) {
     sfx.fanfare();
@@ -311,8 +334,9 @@ export const homeScreen: ScreenFn<unknown> = (root, app) => {
         h('p', { class: 'dialog-text' }, w.openedLine),
       ],
       "Let's go!",
+      tellNews,
     );
-  }
+  } else if (!p.welcome) tellNews();
 
   // Left open overnight: when she comes back to it, show the new day (new quests, a new gift to earn).
   const onBack = () => {

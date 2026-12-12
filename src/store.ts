@@ -14,7 +14,7 @@ import {
   type Quest,
   type RewardLine,
 } from './rewards';
-import { DEFAULT_TRACK, TRACKS, getTrack, type Fact, type Level, type Track } from './skills';
+import { DEFAULT_TRACK, TRACKS, getTrack, isAddSheet, type Fact, type Level, type Track } from './skills';
 import { DEFAULT_THEME, type ThemeId } from './theme';
 
 export interface Settings {
@@ -82,6 +82,8 @@ export interface Profile {
   earned: number;
   /** A welcome gift waiting to be announced: players from before gems existed get one, once. */
   welcome?: number;
+  /** Something new on the map waiting to be announced, once: 'add-sheets' is the school's addition family sheets. */
+  news?: 'add-sheets';
   /** Shop items she owns: item id → when she got it. */
   owned: Record<string, string>;
   /** What her hunter (or rocket) has on: slot → the item's value ("hair" → "galaxy"). See shop.ts. */
@@ -97,7 +99,7 @@ export interface Profile {
 }
 
 export interface AppData {
-  version: 3;
+  version: 4;
   profiles: Profile[];
   activeId: string | null;
 }
@@ -142,6 +144,7 @@ export function normalizeProfile(p: Partial<Profile>): Profile {
     coins: Math.max(0, Math.round(p.coins ?? 0)),
     earned: Math.max(0, Math.round(p.earned ?? p.coins ?? 0)),
     welcome: p.welcome || undefined,
+    news: p.news === 'add-sheets' ? p.news : undefined,
     owned: p.owned ?? {},
     wearing: p.wearing ?? {},
     daily: p.daily ?? null,
@@ -158,16 +161,24 @@ const WITHIN_20_V1 = [
   'mix-01',
 ];
 
+/** Within 20 as it was in version 2 and 3 saves: the subtraction family sheets, before the addition ones. */
+const WITHIN_20_V3 = [
+  ...['01', '02', '03', '04', '05', '06', '07', '08', '09', '10'].map((n) => `add-${n}`),
+  ...['01', '02', '03', '04', '05', '06', '07'].map((n) => `sub-${n}`),
+  ...[9, 10, 11, 12, 13, 14, 15, 16, 17, 18].map((n) => `f-${String(n).padStart(2, '0')}`),
+  'sub-09',
+  'mix-01',
+];
+
 /**
  * Version 2: the school's subtraction family sheets joined Within 20 in place of Subtract within 20,
  * and every player gets the school-sheet settings (20 problems in 2:00, purple under 4 seconds).
  */
 function upgradeToV2(p: Partial<Profile>): Partial<Profile> {
-  const levels = getTrack('within-20').levels;
   const renamed = (id: string) => (id === 'sub-08' ? 'f-09' : id);
   const newIndex = (oldIndex: number) => {
     const id = WITHIN_20_V1[Math.max(0, Math.min(oldIndex, WITHIN_20_V1.length - 1))];
-    const i = levels.findIndex((l) => l.id === renamed(id));
+    const i = WITHIN_20_V3.indexOf(renamed(id));
     return i >= 0 ? i : oldIndex;
   };
   const old = p.unlocked?.['within-20'];
@@ -198,7 +209,23 @@ function upgradeToV3(p: Partial<Profile>): Partial<Profile> {
   return { ...p, facts, coins: gift, earned: gift, welcome: gift || undefined };
 }
 
-const DATA_VERSION = 3;
+/**
+ * Version 4: the school's addition family sheets joined Within 20, in among the addition levels.
+ * Her spot is saved as a place in the list, so it moves along with the level she was on. Sheets that
+ * land behind her are open straight away, and a player who was already playing is told about them once.
+ */
+function upgradeToV4(p: Partial<Profile>): Partial<Profile> {
+  const levels = getTrack('within-20').levels;
+  const old = p.unlocked?.['within-20'];
+  if (old == null) return p;
+  const id = WITHIN_20_V3[Math.max(0, Math.min(Math.round(old), WITHIN_20_V3.length - 1))];
+  const now = levels.findIndex((l) => l.id === id);
+  const index = now >= 0 ? now : old;
+  const behind = levels.slice(0, index).some((l) => isAddSheet(l.id));
+  return { ...p, unlocked: { ...p.unlocked, 'within-20': index }, news: behind && p.history?.length ? 'add-sheets' : undefined };
+}
+
+const DATA_VERSION = 4;
 
 export function parseData(text: string): AppData {
   const raw = JSON.parse(text) as { version?: number; profiles?: Partial<Profile>[]; activeId?: string | null };
@@ -207,6 +234,7 @@ export function parseData(text: string): AppData {
   const upgrade = (p: Partial<Profile>) => {
     if (from < 2) p = upgradeToV2(p);
     if (from < 3) p = upgradeToV3(p);
+    if (from < 4) p = upgradeToV4(p);
     return p;
   };
   const profiles = raw.profiles.map((p) => normalizeProfile(upgrade(p)));
@@ -559,6 +587,7 @@ export function clearProgress(p: Profile): void {
     coins: 0,
     earned: 0,
     welcome: undefined,
+    news: undefined,
     owned: {},
     wearing: {},
     daily: null,

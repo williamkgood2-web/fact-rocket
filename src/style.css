@@ -1176,6 +1176,12 @@ select:focus-visible {
   color: var(--muted);
 }
 
+.new-tag {
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--go, var(--primary-ink));
+}
+
 /* ---------- phase 2: home extras ---------- */
 
 .btn-fix {
