@@ -148,6 +148,30 @@ function familySheet(lo: number): Level {
   );
 }
 
+// ---------- school-style addition families ----------
+
+/** Ids of the addition family sheets start with this. */
+const ADD_SHEET = 'fa-';
+/** The addition family sheets joined the path later: see the version 4 upgrade in store.ts. */
+export const isAddSheet = (levelId: string): boolean => levelId.startsWith(ADD_SHEET);
+
+/**
+ * A "+(8 to 11) Families" sheet like the ones from school: every pair of numbers that adds up
+ * to lo … hi. A family is all the ways to make one sum, so the parts can be bigger than 10 here
+ * (her paper sheet has 11 + 0 and 10 + 1), which the other addition levels never ask.
+ */
+function addFamilySheet(lo: number, hi: number): Level {
+  const sums = nums(lo, hi);
+  const list = `${sums.slice(0, -1).join(', ')} or ${hi}`;
+  return level(
+    `${ADD_SHEET}${String(lo).padStart(2, '0')}`,
+    'Addition',
+    `+(${lo} to ${hi}) Families`,
+    `Every way to make ${list}. These are all plus: start at the bigger number and count on.`,
+    sums.flatMap((sum) => nums(0, sum).map((a) => makeFact(a, '+', sum - a))),
+  );
+}
+
 // ---------- word problems within 20 ----------
 
 const NAMES = ['Leo', 'Ava', 'Sam', 'Maya', 'Noah', 'Zoe', 'Eli', 'Nora', 'Max', 'Ivy'];
@@ -221,7 +245,13 @@ export const TRACKS: Track[] = [
       level('add-05', 'Addition', 'Plus 10', 'Adding 10 to a small number makes a teen number.', additions((a, b) => a === 10 || b === 10)),
       level('add-06', 'Addition', 'Doubles plus 1', 'Use a double you know, then add 1. 6 + 7 is 6 + 6 + 1.', additions((a, b) => Math.abs(a - b) === 1)),
       level('add-07', 'Addition', 'Plus 9', 'Add 10, then take 1 away. 9 + 6 is 16 − 1.', additions((a, b) => a === 9 || b === 9)),
+      // The school's addition family sheets, +(0 to 3) up to +(16 to 18), each before the level that sums them up.
+      addFamilySheet(0, 3),
+      addFamilySheet(4, 7),
+      addFamilySheet(8, 11),
       level('add-08', 'Addition', 'Sums to 10', 'All the facts that make 10 or less.', additions((a, b) => a + b <= 10)),
+      addFamilySheet(12, 15),
+      addFamilySheet(16, 18),
       level('add-09', 'Addition', 'Sums to 20', 'Make a 10 first, then add what is left.', additions((a, b) => a + b > 10)),
       level('add-10', 'Addition', 'Addition mix', 'Every addition fact up to 10 + 10.', additions(() => true)),
       level('sub-01', 'Subtraction', 'Minus 0 and 1', 'Minus 1 is the number before. Minus 0 changes nothing.', subtractions((_, p) => p <= 1)),

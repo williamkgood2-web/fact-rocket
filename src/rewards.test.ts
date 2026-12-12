@@ -386,7 +386,7 @@ describe('saves from before gems', () => {
     const gift = welcomeGift(5, 2, 2);
     expect(gift).toBe(50 + 40 + 16 + 2);
     expect(p).toMatchObject({ coins: gift, earned: gift, welcome: gift });
-    expect(data.version).toBe(3);
+    expect(data.version).toBe(4);
     // Facts she already knew are marked, so they aren't celebrated as new.
     expect(p.facts['1+1'].m).toBe(1);
     expect(p.facts['9+8'].m).toBeUndefined();

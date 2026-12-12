@@ -45,13 +45,24 @@ Paths are relative, so it works from any folder or subpath.
 | `src/style.css`, `src/game.css` | Base styles, and the styles of the game layer. |
 | `public/sw.js` | Offline cache. |
 
-### Subtraction families
+### School family sheets
 
-The main path (Within 20) goes through the school's timed subtraction sheets ("−(9 to 11) Families")
-as stepping stones between Subtract within 10 and the Subtraction mix: each level is every take-away
-that starts with three numbers in a row, and each level moves up by one (9 to 11, 10 to 12, … 18 to 20).
-The school sheets are 20 problems in 2 minutes; saves from before this change were set to that (and to
-purple under 4 seconds) once, when the update first loaded.
+The main path (Within 20) goes through the school's timed sheets, with the same names as on paper.
+
+- **Subtraction** ("−(9 to 11) Families"): stepping stones between Subtract within 10 and the
+  Subtraction mix. Each level is every take-away that starts with three numbers in a row, and each
+  level moves up by one (9 to 11, 10 to 12, … 18 to 20).
+- **Addition** ("+(8 to 11) Families"): five sheets among the addition levels, +(0 to 3), +(4 to 7)
+  and +(8 to 11) before Sums to 10, then +(12 to 15) and +(16 to 18) before Sums to 20. Each level is
+  every pair of numbers that makes one of its sums, so a part can be bigger than 10 (11 + 0, 14 + 3).
+  Only the 8 to 11 sheet was copied from paper; the other four ranges follow the same pattern and are
+  set in one place (`addFamilySheet` in `src/skills.ts`).
+
+The school sheets are 20 problems in 2 minutes; saves from before the subtraction sheets were set to
+that (and to purple under 4 seconds) once, when the update first loaded. A player's spot on the path
+is saved as a place in the list, so each time sheets are added the save is upgraded once to keep her
+on the same level (`upgradeToV2`, `upgradeToV4` in `src/store.ts`); sheets that land behind her are
+open, marked "New" on the map, and announced once.
 
 ### Adding a new skill set later
 

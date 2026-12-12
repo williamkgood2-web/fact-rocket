@@ -2,7 +2,7 @@ import type { ScreenFn } from '../app';
 import { creature } from '../creatures';
 import { h, starsView } from '../dom';
 import { levelPower } from '../rewards';
-import { getTrack, type Level } from '../skills';
+import { getTrack, isAddSheet, type Level } from '../skills';
 import { activeLevel, battleOpen, switchTrack, unlockedIn } from '../store';
 import { foesFor, heroFig, isBossLevel, words } from '../theme';
 import { tabBar } from '../widgets';
@@ -24,12 +24,13 @@ interface Stop {
  * The journey map: every level of a skill set as a stop on a winding path, zone by zone, with a
  * boss waiting at the end of each zone. Tabs switch between the skill sets a grown-up turned on.
  */
-export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
+export const levelsScreen: ScreenFn<{ trackId?: string; focus?: string }> = (root, app, s) => {
   const p = app.profile;
   const t = getTrack(s.trackId && p.tracks.includes(s.trackId) ? s.trackId : p.trackId);
   const maxIndex = unlockedIn(p, t.id);
   const current = p.trackId === t.id ? activeLevel(p).level.id : null;
   const speedMs = p.settings.slowSeconds * 1000;
+  const played = new Set(p.history.map((r) => r.levelId));
 
   // Lay the stops out, left and right in turn, with a banner where each zone starts.
   const stops: Stop[] = [];
@@ -60,10 +61,13 @@ export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
   road.innerHTML = `<svg viewBox="0 0 100 ${height}" preserveAspectRatio="none"><path class="road" d="${curve(stops)}"/><path class="road done" d="${curve(stops.slice(0, maxIndex + 1))}"/></svg>`;
 
   let here: HTMLElement | null = null;
+  let focus: HTMLElement | null = null;
   const stopView = (st: Stop) => {
     const { level, index } = st;
     const locked = index > maxIndex;
     const stars = p.stars[level.id] ?? 0;
+    // A school sheet that joined the path behind her, which she has not tried yet.
+    const isNew = isAddSheet(level.id) && index < maxIndex && !stars && !p.skipped[level.id] && !played.has(level.id);
     const power = levelPower(level.facts, p.facts, speedMs);
     const boss = isBossLevel(level) ? foesFor(level, index).boss : null;
     const isHere = level.id === current;
@@ -74,7 +78,7 @@ export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
         type: 'button',
         disabled: locked,
         style: `left: ${st.x}%; top: ${st.y}px; --pct: ${power.need ? Math.round((power.have / power.need) * 100) : 0}%`,
-        'aria-label': `Level ${index + 1}: ${level.name}${locked ? ', locked' : `, ${stars} of 3 stars`}`,
+        'aria-label': `Level ${index + 1}: ${level.name}${locked ? ', locked' : isNew ? ', new' : `, ${stars} of 3 stars`}`,
         onclick: () => {
           switchTrack(p, t.id, level.id);
           app.save();
@@ -82,9 +86,16 @@ export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
         },
       },
       h('span', { class: 'stop-disc' }, boss ? creature(boss) : locked ? '🔒' : String(index + 1)),
-      locked ? null : !stars && p.skipped[level.id] ? h('span', { class: 'skipped-tag' }, '⏩ Skipped') : starsView(stars),
+      locked
+        ? null
+        : isNew
+          ? h('span', { class: 'new-tag' }, '✨ New')
+          : !stars && p.skipped[level.id]
+            ? h('span', { class: 'skipped-tag' }, '⏩ Skipped')
+            : starsView(stars),
     );
     if (isHere) here = btn;
+    if (level.id === s.focus) focus = btn;
     const side = st.x < 50 ? 'right' : 'left';
     return [
       btn,
@@ -142,6 +153,6 @@ export const levelsScreen: ScreenFn<{ trackId?: string }> = (root, app, s) => {
   );
 
   // Open the map where she is. (Navigation scrolls to the top right after this screen is drawn.)
-  const raf = requestAnimationFrame(() => (here as HTMLElement | null)?.scrollIntoView({ block: 'center' }));
+  const raf = requestAnimationFrame(() => ((focus ?? here) as HTMLElement | null)?.scrollIntoView({ block: 'center' }));
   return () => cancelAnimationFrame(raf);
 };

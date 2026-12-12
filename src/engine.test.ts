@@ -15,9 +15,11 @@ import {
   blocksPlan,
   worksheetFacts,
 } from './engine';
-import { applyPlacement, applySprint, applyTestResult, newProfile, openFacts, parseData, switchTrack, unlockedIndex } from './store';
+import { activeLevel, applyPlacement, applySprint, applyTestResult, newProfile, openFacts, parseData, switchTrack, unlockedIndex } from './store';
 import { STICKERS, awardStickers } from './stickers';
-import { TRACKS, factSolved, factText, getTrack } from './skills';
+import { TRACKS, factSolved, factText, getTrack, isAddSheet } from './skills';
+import { DEMON_BOSSES, DEMONS, levelCast } from './creatures';
+import { foesFor } from './theme';
 
 const track = TRACKS[0];
 
@@ -275,7 +277,7 @@ describe('stickers', () => {
   });
 
   it('reads facts aloud as words', () => {
-    expect(factSpeech(track.levels[10].facts[0])).toMatch(/^\d+ minus \d+$/);
+    expect(factSpeech(track.levels.find((l) => l.id === 'sub-01')!.facts[0])).toMatch(/^\d+ minus \d+$/);
   });
 });
 
@@ -323,7 +325,7 @@ describe('subtraction families', () => {
         activeId: p.id,
       })).profiles[0];
     };
-    expect(save(12, 'sub-03').unlocked['within-20']).toBe(12); // before the change: same level
+    expect(save(12, 'sub-03').unlocked['within-20']).toBe(idx('sub-03')); // before the change: same level
     const atOld08 = save(17, 'sub-08'); // was on Subtract within 20: now the first family sheet
     expect(atOld08.unlocked['within-20']).toBe(idx('f-09'));
     expect(atOld08.selectedLevelId).toBe('f-09');
@@ -332,8 +334,85 @@ describe('subtraction families', () => {
     const s = save(5, null).settings;
     expect([s.slowSeconds, s.questionCount, s.timeSeconds]).toEqual([4, 20, 120]);
     // Saves already upgraded keep what a grown-up picked.
-    const kept = save(idx('f-10'), null, 2);
+    const kept = save(18, null, 2); // −(10 to 12) Families, as version 2 counted the levels
     expect([kept.unlocked['within-20'], kept.settings.slowSeconds, kept.settings.questionCount]).toEqual([idx('f-10'), 5, 30]);
+  });
+});
+
+describe('addition families', () => {
+  const fam = track.levels.filter((l) => isAddSheet(l.id));
+  const idx = (id: string) => track.levels.findIndex((l) => l.id === id);
+
+  it('match the school sheets: 0 to 3, then four sums at a time up to 18', () => {
+    expect(fam.map((l) => l.name)).toEqual([
+      '+(0 to 3) Families', '+(4 to 7) Families', '+(8 to 11) Families', '+(12 to 15) Families', '+(16 to 18) Families',
+    ]);
+    for (const l of fam) expect(l.group).toBe('Addition');
+  });
+
+  it('sit among the addition levels, each before the level that sums them up', () => {
+    const ids = track.levels.map((l) => l.id);
+    const at = ids.indexOf('add-07');
+    expect(ids.slice(at, at + 9)).toEqual(['add-07', 'fa-00', 'fa-04', 'fa-08', 'add-08', 'fa-12', 'fa-16', 'add-09', 'add-10']);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('the 8 to 11 sheet has every problem from her paper sheet, and only sums of 8 to 11', () => {
+    const sheet = fam[2];
+    const keys = new Set(sheet.facts.map((f) => f.key));
+    const paper = ['11+0', '8+3', '6+4', '4+7', '0+9', '1+9', '4+4', '8+1', '10+0', '5+5',
+      '3+5', '2+8', '9+2', '2+7', '6+2', '3+6', '0+8', '10+1', '4+5', '7+1'];
+    for (const k of paper) expect(keys.has(k), k).toBe(true);
+    for (const f of sheet.facts) {
+      expect(f.op).toBe('+');
+      expect([8, 9, 10, 11]).toContain(f.answer);
+    }
+    // A family is every way to make a sum: 9 ways to make 8, 10 to make 9, 11 to make 10, 12 to make 11.
+    expect(sheet.facts.length).toBe(9 + 10 + 11 + 12);
+    expect(keys.size).toBe(sheet.facts.length);
+  });
+
+  it('together hold every way to make 0 to 18', () => {
+    const keys = new Set(fam.flatMap((l) => l.facts.map((f) => f.key)));
+    for (let sum = 0; sum <= 18; sum++) for (let a = 0; a <= sum; a++) expect(keys.has(`${a}+${sum - a}`), `${a}+${sum - a}`).toBe(true);
+    expect(keys.size).toBe(Array.from({ length: 19 }, (_, sum) => sum + 1).reduce((a, b) => a + b, 0));
+  });
+
+  it('saves from before the sheets keep her spot, and she is told about the sheets behind her once', () => {
+    // The path as version 3 saves counted it: 10 addition levels, 7 subtraction, 10 family sheets, 2 mixes.
+    const old = ['add-01', 'add-02', 'add-03', 'add-04', 'add-05', 'add-06', 'add-07', 'add-08', 'add-09', 'add-10',
+      'sub-01', 'sub-02', 'sub-03', 'sub-04', 'sub-05', 'sub-06', 'sub-07',
+      'f-09', 'f-10', 'f-11', 'f-12', 'f-13', 'f-14', 'f-15', 'f-16', 'f-17', 'f-18', 'sub-09', 'mix-01'];
+    const save = (unlocked: number, played = true, version = 3) => {
+      const p = newProfile('Ava', '🦄');
+      const history = played ? [{ at: '2026-12-01T10:00:00.000Z', levelId: 'add-01', mode: 'practice', total: 10, correct: 10, seconds: 30, passed: true }] : [];
+      return parseData(JSON.stringify({
+        version,
+        profiles: [{ ...p, unlocked: { 'within-20': unlocked, times: 4 }, selectedLevelId: old[unlocked], stars: { 'add-08': 3 }, history }],
+        activeId: p.id,
+      })).profiles[0];
+    };
+    for (let i = 0; i < old.length; i++) {
+      const p = save(i);
+      expect(p.unlocked['within-20'], old[i]).toBe(idx(old[i]));
+      expect(activeLevel(p).level.id, old[i]).toBe(old[i]);
+      // Told only when a new sheet is behind her: from Sums to 10 on.
+      expect(p.news, old[i]).toBe(i >= 7 ? 'add-sheets' : undefined);
+      expect(p.unlocked.times).toBe(4);
+      expect(p.stars['add-08']).toBe(3);
+    }
+    expect(save(20, false).news).toBeUndefined(); // a brand-new player has nothing to be told
+    // Saves already upgraded are left alone.
+    const now = save(idx('f-12'), true, 4);
+    expect([now.unlocked['within-20'], now.news]).toEqual([idx('f-12'), undefined]);
+    // The oldest saves go through every step: old Subtract within 20 (17) is the first take-away sheet.
+    expect(save(17, true, 1).unlocked['within-20']).toBe(idx('f-09'));
+  });
+
+  it('the levels after the new sheets keep the foes she knows there', () => {
+    const before = track.levels.filter((l) => !isAddSheet(l.id));
+    const kinds = (c: { foes: { id: string }[] }) => c.foes.map((f) => f.id);
+    before.forEach((l, i) => expect(kinds(foesFor(l, idx(l.id))), l.id).toEqual(kinds(levelCast({ foes: DEMONS, bosses: DEMON_BOSSES }, i, 0, false))));
   });
 });
 

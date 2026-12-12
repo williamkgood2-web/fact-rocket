@@ -7,7 +7,7 @@ export type Screen =
   | { name: 'welcome'; fromParent?: boolean }
   | { name: 'profiles' }
   | { name: 'home' }
-  | { name: 'levels'; trackId?: string }
+  | { name: 'levels'; trackId?: string; /** Open the map at this level, not at the one she is on. */ focus?: string }
   | { name: 'worksheet'; profileId: string }
   | { name: 'test'; levelId: string }
   | {
